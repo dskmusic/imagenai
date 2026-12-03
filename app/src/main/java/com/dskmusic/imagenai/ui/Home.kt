@@ -84,12 +84,12 @@ fun HomeScreen(vm: EditorViewModel, nav: Nav) {
     // Los botones flotantes van después (encima) del contenido con scroll.
     Box(Modifier.fillMaxSize().systemBarsPadding()) {
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 56.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 48.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
         ) {
-            AppLogo(104.dp)
+            AppLogo(88.dp)
             AppTitle(40.sp, Modifier.padding(top = 16.dp))
-            Text(stringResource(R.string.tagline), Modifier.padding(top = 8.dp, bottom = 24.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+            Text(stringResource(R.string.tagline), Modifier.padding(top = 4.dp, bottom = 20.dp), maxLines = 1, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 HomeCard(Icons.Default.AutoAwesome, R.string.home_create, R.string.home_create_hint, primary = true) { nav.push(Screen.Create) }
                 HomeCard(Icons.Default.PhotoLibrary, R.string.home_edit, R.string.home_edit_hint, busy = vm.loading) {
@@ -100,8 +100,7 @@ fun HomeScreen(vm: EditorViewModel, nav: Nav) {
                 }
                 HomeCard(Icons.Default.CloudDownload, R.string.ai_models, R.string.home_models_hint) { nav.push(Screen.Models) }
             }
-            Text(stringResource(R.string.privacy_short), Modifier.padding(top = 24.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-            Box(Modifier.padding(top = 24.dp)) { AttributionFooter() }
+            Box(Modifier.padding(top = 16.dp)) { AttributionFooter() }
         }
         Row(Modifier.align(Alignment.TopEnd)) {
             IconButton({ nav.push(Screen.Help) }) { Icon(Icons.AutoMirrored.Filled.HelpOutline, stringResource(R.string.help)) }

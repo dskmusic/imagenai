@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">ImagenAI by DSK</string>
-    <string name="tagline">Crea y edita imágenes con IA: todo se ejecuta en tu dispositivo.</string>
+    <string name="tagline">Crea y edita imágenes con IA</string>
     <string name="made_with">Hecho con ❤️ por</string>
     <string name="back">Atrás</string>
     <string name="ok">Aceptar</string>
