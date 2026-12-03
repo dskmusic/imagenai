@@ -55,6 +55,7 @@ class ModelManager(private val ctx: Context, val defs: List<ModelDef>, private v
     fun diffusion(def: ModelDef, steps: Int = prefs.genSteps): com.dskmusic.imagenai.ai.DiffusionFiles =
         com.dskmusic.imagenai.ai.DiffusionFiles(
             path(def, 0), path(def, 1), path(def, 2), path(def, 3),
+            if (prefs.fullDecoder && def.files.size > 4 && def.files[4].name == "vae_full.onnx") path(def, 4) else null,
             def.kind, if (def.kind == "lcm") steps.coerceIn(2, def.steps.coerceAtLeast(2)) else 1, def.guidance, def.condDim, def.embedDim, def.padId,
         )
     fun state(id: String): ModelState = states[id] ?: ModelState()

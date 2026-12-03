@@ -9,7 +9,7 @@ import kotlin.math.sqrt
 class DiffusionFiles(
     val textEncoder: String, val unet: String, val decoder: String, val encoder: String,
     /** "euler1" (1 paso) o "lcm" (varios pasos), ver ModelDef. */
-    val kind: String = "euler1", val steps: Int = 1, val guidance: Float = 8f, val condDim: Int = 0, val embedDim: Int = 768, val padId: Int = 49407,
+    val fullDecoder: String? = null, val kind: String = "euler1", val steps: Int = 1, val guidance: Float = 8f, val condDim: Int = 0, val embedDim: Int = 768, val padId: Int = 49407,
 )
 
 /** Zona conocida para rellenar: latente original [z0] y máscara [mask] 64×64 (1 = generar, 0 = conservar). */
@@ -192,8 +192,13 @@ object Diffusion {
 
     /** Latente → bitmap 512×512 opaco. Carga el decodificador TAESD (pequeño: 5 MB) y lo deja en su hueco. */
     fun decode(lat: FloatArray, f: DiffusionFiles, accel: Boolean): Bitmap = timed("vae decode") {
-        val s = Ort.session("dec", f.decoder, f.decoder, accel)
-        val out = Ort.floats(lat, 1, 4, LAT.toLong(), LAT.toLong()).use { t -> Ort.run(s, mapOf(s.inputNames.first() to t)).use { Ort.floatsOut(it, 0) } }
+        fun run(path: String, scale: Float): FloatArray {
+            val s = Ort.session("dec", path, path, accel)
+            val inp = if (scale == 1f) lat else FloatArray(lat.size) { lat[it] / scale }
+            return Ort.floats(inp, 1, 4, LAT.toLong(), LAT.toLong()).use { t -> Ort.run(s, mapOf(s.inputNames.first() to t)).use { Ort.floatsOut(it, 0) } }
+        }
+        // VAE completo de SD (más detalle, ~1 GB de pico); si no hay memoria o falla, TAESD.
+        val out = f.fullDecoder?.let { fd -> try { run(fd, 0.18215f) } catch (e: Throwable) { if (e is kotlinx.coroutines.CancellationException) throw e; android.util.Log.w("ImagenAI", "full VAE failed, TAESD", e); Ort.releaseAll(); null } } ?: run(f.decoder, 1f)
         val n = SIZE * SIZE
         val px = IntArray(n)
         for (i in 0 until n) {

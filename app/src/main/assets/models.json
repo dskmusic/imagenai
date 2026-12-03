@@ -45,119 +45,15 @@
           "mirrors": [
             "https://github.com/dskmusic/imagenai/releases/download/models-v1/sdxs.vae_encoder.onnx"
           ]
-        }
-      ]
-    },
-    {
-      "id": "lcm-dreamshaper",
-      "group": "gen",
-      "tier": "quality",
-      "name": "LCM-DreamShaper v7",
-      "license": "CreativeML OpenRAIL-M",
-      "minRamGb": 8,
-      "steps": 4,
-      "maxSide": 512,
-      "kind": "lcm",
-      "guidance": 8.0,
-      "condDim": 256,
-      "embedDim": 768,
-      "padId": 49407,
-      "files": [
+        },
         {
-          "name": "text_encoder.onnx",
-          "size": 492588002,
-          "sha256": "767d3fad6f9d5c0067f420f7227cb2b9816b6237216d35dcad006bcad9a1f65c",
-          "url": "https://huggingface.co/davidb727/lcm-dreamshaper-v7-int8/resolve/d3bc0838ec4708d292d867b51484dfb0c351c7e7/text_encoder/model.onnx",
+          "name": "vae_full.onnx",
+          "size": 198078038,
+          "sha256": "ec5298d7bfa592d492d36b42d17f794fcdb9175e2aac366956d40f3f38d13ca1",
+          "url": "https://huggingface.co/TheyCallMeHex/LCM-Dreamshaper-V7-ONNX/resolve/4029a217f9cdc0437f395738d3ab686bb910ceea/vae_decoder/model.onnx",
           "mirrors": [
-            "https://github.com/dskmusic/imagenai/releases/download/models-v1/lcm-dreamshaper.text_encoder.onnx"
+            "https://github.com/dskmusic/imagenai/releases/download/models-v1/sdxs.vae_full.onnx"
           ]
-        },
-        {
-          "name": "unet.onnx",
-          "size": 2044643,
-          "sha256": "9b5723ea65af1ce2d13415406c09d31abf8f6f77f6006a9412d200c2e19f9919",
-          "url": "https://github.com/dskmusic/imagenai/releases/download/models-v1/lcm-dreamshaper.unet.onnx"
-        },
-        {
-          "name": "vae_decoder.onnx",
-          "size": 4912522,
-          "sha256": "8b6bc128754340de7d1ddd3b3229a4127fb04f9bfac8087320862b5d75bf252f",
-          "url": "https://huggingface.co/kishanhk/sdxs-512-dreamshaper-onnx/resolve/0f087f64680ac5d14e29e1a7356df2b765bbbb43/onnx/vae_decoder.onnx",
-          "mirrors": [
-            "https://github.com/dskmusic/imagenai/releases/download/models-v1/sdxs.vae_decoder.onnx"
-          ]
-        },
-        {
-          "name": "vae_encoder.onnx",
-          "size": 136760154,
-          "sha256": "268d4398021d7bc91e91c94e4835cc5ffa471155db1b722d0a43f6d1a4f822fd",
-          "url": "https://huggingface.co/TheyCallMeHex/LCM-Dreamshaper-V7-ONNX/resolve/4029a217f9cdc0437f395738d3ab686bb910ceea/vae_encoder/model.onnx",
-          "mirrors": [
-            "https://github.com/dskmusic/imagenai/releases/download/models-v1/sdxs.vae_encoder.onnx"
-          ]
-        },
-        {
-          "name": "unet.onnx.data",
-          "size": 1719205760,
-          "sha256": "9038157c74914b30175705bfe9fa2bea6b36e3940928cc8b451aac7c99829cb1",
-          "url": "https://github.com/dskmusic/imagenai/releases/download/models-v1/lcm-dreamshaper.unet.onnx.data"
-        }
-      ]
-    },
-    {
-      "id": "sd-turbo",
-      "group": "gen",
-      "tier": "quality",
-      "name": "SD-Turbo",
-      "license": "Stability AI Community License",
-      "minRamGb": 8,
-      "steps": 1,
-      "maxSide": 512,
-      "kind": "euler1",
-      "embedDim": 1024,
-      "padId": 0,
-      "files": [
-        {
-          "name": "text_encoder.onnx",
-          "size": 2533254,
-          "sha256": "5c335c78de48f1f3acb5058ac3048dd57e2eb0d1dacd357e183cdabb15675ffe",
-          "url": "https://github.com/dskmusic/imagenai/releases/download/models-v1/sd-turbo.text_encoder.onnx"
-        },
-        {
-          "name": "unet.onnx",
-          "size": 887376,
-          "sha256": "f6559e391d45d4ba48ff66d3c6e410452f5caff71607e2111e977f40d97a293a",
-          "url": "https://github.com/dskmusic/imagenai/releases/download/models-v1/sd-turbo.unet.onnx"
-        },
-        {
-          "name": "vae_decoder.onnx",
-          "size": 4912522,
-          "sha256": "8b6bc128754340de7d1ddd3b3229a4127fb04f9bfac8087320862b5d75bf252f",
-          "url": "https://huggingface.co/kishanhk/sdxs-512-dreamshaper-onnx/resolve/0f087f64680ac5d14e29e1a7356df2b765bbbb43/onnx/vae_decoder.onnx",
-          "mirrors": [
-            "https://github.com/dskmusic/imagenai/releases/download/models-v1/sdxs.vae_decoder.onnx"
-          ]
-        },
-        {
-          "name": "vae_encoder.onnx",
-          "size": 136760154,
-          "sha256": "268d4398021d7bc91e91c94e4835cc5ffa471155db1b722d0a43f6d1a4f822fd",
-          "url": "https://huggingface.co/TheyCallMeHex/LCM-Dreamshaper-V7-ONNX/resolve/4029a217f9cdc0437f395738d3ab686bb910ceea/vae_encoder/model.onnx",
-          "mirrors": [
-            "https://github.com/dskmusic/imagenai/releases/download/models-v1/sdxs.vae_encoder.onnx"
-          ]
-        },
-        {
-          "name": "unet.onnx.data",
-          "size": 1731821440,
-          "sha256": "6d3c5375f005e7fd11aed627a3143c638bc37f7ed1649d76361945f6dfa1f95a",
-          "url": "https://github.com/dskmusic/imagenai/releases/download/models-v1/sd-turbo.unet.onnx.data"
-        },
-        {
-          "name": "text_encoder.onnx.data",
-          "size": 680775680,
-          "sha256": "37dbb9bc1a0d6e1d77197ca275bb5a88e1baec2879570ccfb42800e4ea7cb347",
-          "url": "https://github.com/dskmusic/imagenai/releases/download/models-v1/sd-turbo.text_encoder.onnx.data"
         }
       ]
     },
