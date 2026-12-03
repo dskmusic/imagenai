@@ -1,16 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Foto (sol y montañas) que nace de un destello de IA. -->
+<!-- Destello de IA en dos capas que se deshace en píxeles (sin marco de foto). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <!-- marco de la foto -->
-    <path android:fillColor="#FF7C4DFF" android:pathData="M22,26h64a6,6 0 0 1 6,6v44a6,6 0 0 1 -6,6h-64a6,6 0 0 1 -6,-6v-44a6,6 0 0 1 6,-6z" />
-    <!-- cielo -->
-    <path android:fillColor="#FF00B0FF" android:pathData="M22,32h64v44h-64z" />
-    <!-- sol -->
-    <path android:fillColor="#FFFFAB40" android:pathData="M72,46m-7,0a7,7 0 1 1 14,0a7,7 0 1 1 -14,0" />
-    <!-- montañas -->
-    <path android:fillColor="#FF1A237E" android:pathData="M22,76v-10l16,-18l12,14l10,-8l26,22z" />
-    <!-- destello de IA -->
-    <path android:fillColor="#FFFFFFFF" android:pathData="M42,12l3.6,10.8l10.8,3.6l-10.8,3.6l-3.6,10.8l-3.6,-10.8l-10.8,-3.6l10.8,-3.6z" />
-    <path android:fillColor="#FFFF4081" android:pathData="M82,62l1.8,5.2l5.2,1.8l-5.2,1.8l-1.8,5.2l-1.8,-5.2l-5.2,-1.8l5.2,-1.8z" />
+    <!-- estrella grande -->
+    <path android:fillColor="#FF8E5CFF" android:pathData="M54,18Q56.5,51.5 90,54Q56.5,56.5 54,90Q51.5,56.5 18,54Q51.5,51.5 54,18z" />
+    <!-- estrella interior -->
+    <path android:fillColor="#FF18E0FF" android:pathData="M54,34Q55.5,52.5 74,54Q55.5,55.5 54,74Q52.5,55.5 34,54Q52.5,52.5 54,34z" />
+    <!-- núcleo -->
+    <path android:fillColor="#FFFFFFFF" android:pathData="M54,50m-0,0a4,4 0 1 1 0,8a4,4 0 1 1 0,-8" />
+    <!-- píxeles que se desprenden -->
+    <path android:fillColor="#FFFF4D9D" android:pathData="M76,24h6v6h-6zM86,34h4v4h-4zM88,22h3v3h-3z" />
+    <path android:fillColor="#FF18E0FF" android:pathData="M22,76h6v6h-6zM18,88h4v4h-4zM30,86h3v3h-3z" />
+    <path android:fillColor="#FF8E5CFF" android:pathData="M84,78h5v5h-5zM76,88h3v3h-3zM20,26h4v4h-4z" />
 </vector>
