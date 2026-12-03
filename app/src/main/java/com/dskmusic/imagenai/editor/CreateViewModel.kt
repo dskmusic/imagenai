@@ -55,9 +55,6 @@ class CreateViewModel(app: Application) : AndroidViewModel(app) {
     var count by mutableIntStateOf(prefs.genCount.coerceIn(1, 4))
     fun setCountValue(n: Int) { count = n.coerceIn(1, 4); prefs.genCount = count }
 
-    var aspect by mutableIntStateOf(prefs.genAspect.coerceIn(0, ASPECTS.lastIndex))
-    fun setAspectValue(i: Int) { aspect = i.coerceIn(0, ASPECTS.lastIndex); prefs.genAspect = aspect }
-
     val results = mutableStateListOf<GenResult>()
     var selected by mutableIntStateOf(0)
 
@@ -105,14 +102,13 @@ class CreateViewModel(app: Application) : AndroidViewModel(app) {
         if (!prefs.seedLocked) seed = newSeed()
         prefs.lastSeed = seed
         val baseSeed = seed; val n = count
-        val asp = if (def.kind == "lcm") ASPECTS[0] else ASPECTS[aspect]
-        val f = models.diffusion(def, needFull = asp.w != asp.h)
+        val f = models.diffusion(def)
         val tok = ImagenAIApp.tokenizer
         val label = R.string.busy_gen
         busyRes = label; progress = 0f
         Ort.pin()
         BusyService.start(ctx, label)
-        val ctxInfo = "model=${def.id} kind=${def.kind} size=${asp.w}x${asp.h} steps=${f.steps} accel=${prefs.accel} fullDecoder=${f.fullDecoder != null} enhance=${prefs.enhancePrompt} count=$n"
+        val ctxInfo = "model=${def.id} kind=${def.kind} size=512x512 steps=${f.steps} accel=${prefs.accel} fullDecoder=${f.fullDecoder != null} enhance=${prefs.enhancePrompt} count=$n"
         val j = viewModelScope.launch(Dispatchers.Default, CoroutineStart.LAZY) {
             val self = coroutineContext[Job]
             var ok = false
@@ -125,9 +121,9 @@ class CreateViewModel(app: Application) : AndroidViewModel(app) {
                 for (i in 0 until n) {
                     if (self?.isActive == false) throw CancellationException()
                     val s = baseSeed + i
-                    val x0 = Diffusion.generateLatent(emb, s, f, prefs.accel, asp.w / 8, asp.h / 8) { k -> progress = 0.06f + 0.94f * (i + 0.8f * k) / n }
+                    val x0 = Diffusion.generateLatent(emb, s, f, prefs.accel) { k -> progress = 0.06f + 0.94f * (i + 0.8f * k) / n }
                     progress = 0.06f + 0.94f * (i + 0.8f) / n
-                    val bmp = Diffusion.decode(x0, f, prefs.accel, asp.w, asp.h)
+                    val bmp = Diffusion.decode(x0, f, prefs.accel)
                     val entry = hist.add(bmp, p, s, def.id, f.steps)
                     withContext(Dispatchers.Main) { if (i == 0) { results.clear(); selected = 0 }; results.add(GenResult(entry, bmp)) }   // la imagen anterior se queda hasta que llega la nueva
                     progress = 0.06f + 0.94f * (i + 1f) / n
