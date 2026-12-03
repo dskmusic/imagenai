@@ -14,25 +14,150 @@
           "name": "text_encoder.onnx",
           "size": 492343259,
           "sha256": "05c8eeddc002f6e321f0d943f93e544374af5a1b8389f75dbcf43373971732e4",
-          "url": "https://huggingface.co/kishanhk/sdxs-512-dreamshaper-onnx/resolve/0f087f64680ac5d14e29e1a7356df2b765bbbb43/onnx/text_encoder.onnx"
+          "url": "https://huggingface.co/kishanhk/sdxs-512-dreamshaper-onnx/resolve/0f087f64680ac5d14e29e1a7356df2b765bbbb43/onnx/text_encoder.onnx",
+          "mirrors": [
+            "https://github.com/dskmusic/imagenai/releases/download/models-v1/sdxs.text_encoder.onnx"
+          ]
         },
         {
           "name": "unet.onnx",
           "size": 1379678797,
           "sha256": "e7ed9764a60ceecfd4e1edcc14a5069f25766b6f4c1a484c78206b89dc08b0b9",
-          "url": "https://huggingface.co/kishanhk/sdxs-512-dreamshaper-onnx/resolve/0f087f64680ac5d14e29e1a7356df2b765bbbb43/onnx/unet.onnx"
+          "url": "https://huggingface.co/kishanhk/sdxs-512-dreamshaper-onnx/resolve/0f087f64680ac5d14e29e1a7356df2b765bbbb43/onnx/unet.onnx",
+          "mirrors": [
+            "https://github.com/dskmusic/imagenai/releases/download/models-v1/sdxs.unet.onnx"
+          ]
         },
         {
           "name": "vae_decoder.onnx",
           "size": 4912522,
           "sha256": "8b6bc128754340de7d1ddd3b3229a4127fb04f9bfac8087320862b5d75bf252f",
-          "url": "https://huggingface.co/kishanhk/sdxs-512-dreamshaper-onnx/resolve/0f087f64680ac5d14e29e1a7356df2b765bbbb43/onnx/vae_decoder.onnx"
+          "url": "https://huggingface.co/kishanhk/sdxs-512-dreamshaper-onnx/resolve/0f087f64680ac5d14e29e1a7356df2b765bbbb43/onnx/vae_decoder.onnx",
+          "mirrors": [
+            "https://github.com/dskmusic/imagenai/releases/download/models-v1/sdxs.vae_decoder.onnx"
+          ]
         },
         {
           "name": "vae_encoder.onnx",
           "size": 136760154,
           "sha256": "268d4398021d7bc91e91c94e4835cc5ffa471155db1b722d0a43f6d1a4f822fd",
-          "url": "https://huggingface.co/TheyCallMeHex/LCM-Dreamshaper-V7-ONNX/resolve/4029a217f9cdc0437f395738d3ab686bb910ceea/vae_encoder/model.onnx"
+          "url": "https://huggingface.co/TheyCallMeHex/LCM-Dreamshaper-V7-ONNX/resolve/4029a217f9cdc0437f395738d3ab686bb910ceea/vae_encoder/model.onnx",
+          "mirrors": [
+            "https://github.com/dskmusic/imagenai/releases/download/models-v1/sdxs.vae_encoder.onnx"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lcm-dreamshaper",
+      "group": "gen",
+      "tier": "quality",
+      "name": "LCM-DreamShaper v7",
+      "license": "CreativeML OpenRAIL-M",
+      "minRamGb": 8,
+      "steps": 4,
+      "maxSide": 512,
+      "kind": "lcm",
+      "guidance": 8.0,
+      "condDim": 256,
+      "embedDim": 768,
+      "padId": 49407,
+      "files": [
+        {
+          "name": "text_encoder.onnx",
+          "size": 492588002,
+          "sha256": "767d3fad6f9d5c0067f420f7227cb2b9816b6237216d35dcad006bcad9a1f65c",
+          "url": "https://huggingface.co/davidb727/lcm-dreamshaper-v7-int8/resolve/d3bc0838ec4708d292d867b51484dfb0c351c7e7/text_encoder/model.onnx",
+          "mirrors": [
+            "https://github.com/dskmusic/imagenai/releases/download/models-v1/lcm-dreamshaper.text_encoder.onnx"
+          ]
+        },
+        {
+          "name": "unet.onnx",
+          "size": 2044643,
+          "sha256": "9b5723ea65af1ce2d13415406c09d31abf8f6f77f6006a9412d200c2e19f9919",
+          "url": "https://github.com/dskmusic/imagenai/releases/download/models-v1/lcm-dreamshaper.unet.onnx"
+        },
+        {
+          "name": "vae_decoder.onnx",
+          "size": 4912522,
+          "sha256": "8b6bc128754340de7d1ddd3b3229a4127fb04f9bfac8087320862b5d75bf252f",
+          "url": "https://huggingface.co/kishanhk/sdxs-512-dreamshaper-onnx/resolve/0f087f64680ac5d14e29e1a7356df2b765bbbb43/onnx/vae_decoder.onnx",
+          "mirrors": [
+            "https://github.com/dskmusic/imagenai/releases/download/models-v1/sdxs.vae_decoder.onnx"
+          ]
+        },
+        {
+          "name": "vae_encoder.onnx",
+          "size": 136760154,
+          "sha256": "268d4398021d7bc91e91c94e4835cc5ffa471155db1b722d0a43f6d1a4f822fd",
+          "url": "https://huggingface.co/TheyCallMeHex/LCM-Dreamshaper-V7-ONNX/resolve/4029a217f9cdc0437f395738d3ab686bb910ceea/vae_encoder/model.onnx",
+          "mirrors": [
+            "https://github.com/dskmusic/imagenai/releases/download/models-v1/sdxs.vae_encoder.onnx"
+          ]
+        },
+        {
+          "name": "unet.onnx.data",
+          "size": 1719205760,
+          "sha256": "9038157c74914b30175705bfe9fa2bea6b36e3940928cc8b451aac7c99829cb1",
+          "url": "https://github.com/dskmusic/imagenai/releases/download/models-v1/lcm-dreamshaper.unet.onnx.data"
+        }
+      ]
+    },
+    {
+      "id": "sd-turbo",
+      "group": "gen",
+      "tier": "quality",
+      "name": "SD-Turbo",
+      "license": "Stability AI Community License",
+      "minRamGb": 8,
+      "steps": 1,
+      "maxSide": 512,
+      "kind": "euler1",
+      "embedDim": 1024,
+      "padId": 0,
+      "files": [
+        {
+          "name": "text_encoder.onnx",
+          "size": 2533254,
+          "sha256": "5c335c78de48f1f3acb5058ac3048dd57e2eb0d1dacd357e183cdabb15675ffe",
+          "url": "https://github.com/dskmusic/imagenai/releases/download/models-v1/sd-turbo.text_encoder.onnx"
+        },
+        {
+          "name": "unet.onnx",
+          "size": 887376,
+          "sha256": "f6559e391d45d4ba48ff66d3c6e410452f5caff71607e2111e977f40d97a293a",
+          "url": "https://github.com/dskmusic/imagenai/releases/download/models-v1/sd-turbo.unet.onnx"
+        },
+        {
+          "name": "vae_decoder.onnx",
+          "size": 4912522,
+          "sha256": "8b6bc128754340de7d1ddd3b3229a4127fb04f9bfac8087320862b5d75bf252f",
+          "url": "https://huggingface.co/kishanhk/sdxs-512-dreamshaper-onnx/resolve/0f087f64680ac5d14e29e1a7356df2b765bbbb43/onnx/vae_decoder.onnx",
+          "mirrors": [
+            "https://github.com/dskmusic/imagenai/releases/download/models-v1/sdxs.vae_decoder.onnx"
+          ]
+        },
+        {
+          "name": "vae_encoder.onnx",
+          "size": 136760154,
+          "sha256": "268d4398021d7bc91e91c94e4835cc5ffa471155db1b722d0a43f6d1a4f822fd",
+          "url": "https://huggingface.co/TheyCallMeHex/LCM-Dreamshaper-V7-ONNX/resolve/4029a217f9cdc0437f395738d3ab686bb910ceea/vae_encoder/model.onnx",
+          "mirrors": [
+            "https://github.com/dskmusic/imagenai/releases/download/models-v1/sdxs.vae_encoder.onnx"
+          ]
+        },
+        {
+          "name": "unet.onnx.data",
+          "size": 1731821440,
+          "sha256": "6d3c5375f005e7fd11aed627a3143c638bc37f7ed1649d76361945f6dfa1f95a",
+          "url": "https://github.com/dskmusic/imagenai/releases/download/models-v1/sd-turbo.unet.onnx.data"
+        },
+        {
+          "name": "text_encoder.onnx.data",
+          "size": 680775680,
+          "sha256": "37dbb9bc1a0d6e1d77197ca275bb5a88e1baec2879570ccfb42800e4ea7cb347",
+          "url": "https://github.com/dskmusic/imagenai/releases/download/models-v1/sd-turbo.text_encoder.onnx.data"
         }
       ]
     },
@@ -47,7 +172,10 @@
           "name": "migan_pipeline_v2.onnx",
           "size": 28079181,
           "sha256": "6f1f3530a1a2324b19752018ce756088b07973cda8d7d890034ace5c8a48c40b",
-          "url": "https://huggingface.co/andraniksargsyan/migan/resolve/406830d0fa60666da0071c342ad2fbc8f30c5c64/migan_pipeline_v2.onnx"
+          "url": "https://huggingface.co/andraniksargsyan/migan/resolve/406830d0fa60666da0071c342ad2fbc8f30c5c64/migan_pipeline_v2.onnx",
+          "mirrors": [
+            "https://github.com/dskmusic/imagenai/releases/download/models-v1/migan.migan_pipeline_v2.onnx"
+          ]
         }
       ],
       "minRamGb": 3
@@ -63,7 +191,10 @@
           "name": "lama_fp32.onnx",
           "size": 208044816,
           "sha256": "1faef5301d78db7dda502fe59966957ec4b79dd64e16f03ed96913c7a4eb68d6",
-          "url": "https://huggingface.co/Carve/LaMa-ONNX/resolve/c3c0c9e468934d62e79c329e35d82dd09ff8c444/lama_fp32.onnx"
+          "url": "https://huggingface.co/Carve/LaMa-ONNX/resolve/c3c0c9e468934d62e79c329e35d82dd09ff8c444/lama_fp32.onnx",
+          "mirrors": [
+            "https://github.com/dskmusic/imagenai/releases/download/models-v1/lama.lama_fp32.onnx"
+          ]
         }
       ],
       "minRamGb": 6
@@ -79,13 +210,19 @@
           "name": "mobile_sam_image_encoder.onnx",
           "size": 28157093,
           "sha256": "580f5fb648ea1062c0aabc26217aed56921985f03f0cbbd852bba81d760cc749",
-          "url": "https://huggingface.co/Acly/MobileSAM/resolve/0d3b403339b4674a82493d5e97964dd78089ddc8/mobile_sam_image_encoder.onnx"
+          "url": "https://huggingface.co/Acly/MobileSAM/resolve/0d3b403339b4674a82493d5e97964dd78089ddc8/mobile_sam_image_encoder.onnx",
+          "mirrors": [
+            "https://github.com/dskmusic/imagenai/releases/download/models-v1/mobilesam.mobile_sam_image_encoder.onnx"
+          ]
         },
         {
           "name": "sam_mask_decoder_single.onnx",
           "size": 16501323,
           "sha256": "93915fc7c993ab9d59ab8c9ccd3bce37f7509c81ab4150a74abd4d2abbd8570d",
-          "url": "https://huggingface.co/Acly/MobileSAM/resolve/0d3b403339b4674a82493d5e97964dd78089ddc8/sam_mask_decoder_single.onnx"
+          "url": "https://huggingface.co/Acly/MobileSAM/resolve/0d3b403339b4674a82493d5e97964dd78089ddc8/sam_mask_decoder_single.onnx",
+          "mirrors": [
+            "https://github.com/dskmusic/imagenai/releases/download/models-v1/mobilesam.sam_mask_decoder_single.onnx"
+          ]
         }
       ],
       "minRamGb": 4
