@@ -176,4 +176,133 @@ object FaceSwap {
         check(count > 0) { "no face" }
         return norm(acc)
     }
+
+    /** Miniatura cuadrada de [size] px centrada en la cara principal (con margen); si no hay cara, el centro de la foto. */
+    fun faceCrop(bmp: Bitmap, f: FaceFiles, size: Int): Bitmap {
+        val w = bmp.width; val h = bmp.height
+        val face = detect(bmp, f).firstOrNull()
+        val short = min(w, h).toFloat()
+        val side = if (face != null) min(short, max(face.box[2] - face.box[0], face.box[3] - face.box[1]) * 2.2f) else short
+        val cx = if (face != null) (face.box[0] + face.box[2]) / 2 else w / 2f
+        val cy = if (face != null) (face.box[1] + face.box[3]) / 2 else h / 2f
+        val l = (cx - side / 2).coerceIn(0f, w - side).toInt(); val t = (cy - side / 2).coerceIn(0f, h - side).toInt()
+        val s = side.toInt().coerceAtLeast(1)
+        val sub = Bitmap.createBitmap(bmp, l, t, min(s, w - l), min(s, h - t))
+        val out = Bitmap.createScaledBitmap(sub, size, size, true)
+        if (sub !== bmp && sub !== out) sub.recycle()
+        return if (out === bmp) out.copy(Bitmap.Config.ARGB_8888, false) else out    // nunca se devuelve la foto original (el llamante recicla la suya)
+    }
+
+    // ---- intercambio (inswapper_128) ----
+
+    class SwapStats(val faces: Int, val swapMs: Long, val ramMb: Long)
+
+    private var emapCache: FloatArray? = null
+    private var emapPath = ""
+
+    /** Matriz 512×512 (float32 little-endian, fila a fila) del recurso emap.bin. */
+    private fun emap(path: String): FloatArray {
+        emapCache?.let { if (emapPath == path) return it }
+        val fb = java.nio.ByteBuffer.wrap(java.io.File(path).readBytes()).order(java.nio.ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
+        return FloatArray(512 * 512).also { fb.get(it); emapCache = it; emapPath = path }
+    }
+
+    /** latente = normalizar(identidad (1×512) · emap (512×512)). */
+    private fun latent(ident: FloatArray, em: FloatArray): FloatArray {
+        val o = FloatArray(512)
+        for (i in 0 until 512) { val v = ident[i]; val row = i * 512; for (j in 0 until 512) o[j] += v * em[row + j] }
+        return norm(o)
+    }
+
+    /** Máscara 128×128: elipse (14, 10, 114, 120) con desenfoque gaussiano de sigma 7 (como PIL GaussianBlur(7)); valores 0..1. */
+    private val MASK: FloatArray by lazy {
+        val b = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
+        Canvas(b).drawOval(android.graphics.RectF(14f, 10f, 114f, 120f), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
+        val px = IntArray(128 * 128).also { b.getPixels(it, 0, 128, 0, 0, 128, 128) }; b.recycle()
+        var cur = FloatArray(128 * 128) { (px[it] ushr 24) / 255f }
+        val r = 21; val sigma = 7f
+        val k = FloatArray(2 * r + 1) { kotlin.math.exp(-((it - r) * (it - r)) / (2 * sigma * sigma)) }.let { w -> val s = w.sum(); FloatArray(w.size) { w[it] / s } }
+        repeat(2) { pass ->           // horizontal y vertical
+            val nxt = FloatArray(128 * 128)
+            for (y in 0 until 128) for (x in 0 until 128) {
+                var acc = 0f
+                for (t in -r..r) {
+                    val xx = if (pass == 0) (x + t).coerceIn(0, 127) else x
+                    val yy = if (pass == 0) y else (y + t).coerceIn(0, 127)
+                    acc += cur[yy * 128 + xx] * k[t + r]
+                }
+                nxt[y * 128 + x] = acc
+            }
+            cur = nxt
+        }
+        cur
+    }
+
+    private fun bilinear(src: FloatArray, off: Int, u: Float, v: Float): Float {
+        val x = u.coerceIn(0f, 127f); val y = v.coerceIn(0f, 127f)
+        val x0 = x.toInt(); val y0 = y.toInt(); val x1 = min(x0 + 1, 127); val y1 = min(y0 + 1, 127)
+        val fx = x - x0; val fy = y - y0
+        val a = src[off + y0 * 128 + x0] * (1 - fx) + src[off + y0 * 128 + x1] * fx
+        val b = src[off + y1 * 128 + x0] * (1 - fx) + src[off + y1 * 128 + x1] * fx
+        return a * (1 - fy) + b * fy
+    }
+
+    /** Devuelve la cara nueva [pred] (CHW 3×128×128, 0..1) al lugar de [out] con la transformación inversa y la máscara suave. */
+    private fun paste(out: Bitmap, pred: FloatArray, m: FloatArray) {
+        val inv = Matrix(); matrix(m).invert(inv)
+        val pts = floatArrayOf(0f, 0f, 128f, 0f, 0f, 128f, 128f, 128f); inv.mapPoints(pts)
+        val x0 = kotlin.math.floor(minOf(pts[0], pts[2], pts[4], pts[6])).toInt().coerceAtLeast(0)
+        val y0 = kotlin.math.floor(minOf(pts[1], pts[3], pts[5], pts[7])).toInt().coerceAtLeast(0)
+        val x1 = kotlin.math.ceil(maxOf(pts[0], pts[2], pts[4], pts[6])).toInt().coerceAtMost(out.width)
+        val y1 = kotlin.math.ceil(maxOf(pts[1], pts[3], pts[5], pts[7])).toInt().coerceAtMost(out.height)
+        val w = x1 - x0; val h = y1 - y0
+        if (w <= 0 || h <= 0) return
+        val px = IntArray(w * h).also { out.getPixels(it, 0, w, x0, y0, w, h) }
+        val plane = 128 * 128
+        for (y in 0 until h) for (x in 0 until w) {
+            val X = x0 + x + 0.5f; val Y = y0 + y + 0.5f
+            val u = m[0] * X + m[1] * Y + m[2] - 0.5f; val v = m[3] * X + m[4] * Y + m[5] - 0.5f   // índice de píxel en el recorte
+            if (u < 0f || v < 0f || u > 127f || v > 127f) continue
+            val a = bilinear(MASK, 0, u, v)
+            if (a <= 0.003f) continue
+            val p = px[y * w + x]
+            val r = (((p shr 16) and 255) * (1 - a) + bilinear(pred, 0, u, v).coerceIn(0f, 1f) * 255f * a)
+            val g = (((p shr 8) and 255) * (1 - a) + bilinear(pred, plane, u, v).coerceIn(0f, 1f) * 255f * a)
+            val b = ((p and 255) * (1 - a) + bilinear(pred, 2 * plane, u, v).coerceIn(0f, 1f) * 255f * a)
+            px[y * w + x] = (p and (255 shl 24)) or (r.toInt().coerceIn(0, 255) shl 16) or (g.toInt().coerceIn(0, 255) shl 8) or b.toInt().coerceIn(0, 255)
+        }
+        out.setPixels(px, 0, w, x0, y0, w, h)
+    }
+
+    /**
+     * Pone la identidad [ident] en la cara principal de [src] (o en todas si [all]). Devuelve la imagen nueva (si no hay caras, la misma [src]).
+     * Libera el detector y ArcFace antes de cargar el intercambiador (550 MB) para no sumar RAM.
+     */
+    fun swap(src: Bitmap, ident: FloatArray, f: FaceFiles, all: Boolean, step: (String) -> Unit = {}): Pair<Bitmap, SwapStats> {
+        step("Buscando caras…")
+        val faces = detect(src, f)
+        if (faces.isEmpty()) return src to SwapStats(0, 0, 0)
+        val targets = if (all) faces else faces.take(1)
+        Ort.release("frec"); Ort.release("fdet")
+        step("Cargando el intercambiador…")
+        val t0 = System.nanoTime()
+        val lat = latent(ident, emap(f.emap))
+        val s = Ort.session("fswp", "fswp", f.swap, f.accel)
+        val names = s.inputNames.toList()
+        val tpl = FloatArray(10) { ARC[it] * 128f / 112f }
+        val out = src.copy(Bitmap.Config.ARGB_8888, true)
+        var ram = 0L
+        for ((n, face) in targets.withIndex()) {
+            step("Cambiando la cara ${n + 1} de ${targets.size}…")
+            val m = similarity(face.kps, tpl)
+            val crop = warp(out, m, 128)
+            val data = blob(crop, 0f, 255f); crop.recycle()
+            val pred = Ort.floats(data, 1, 3, 128, 128).use { t ->
+                Ort.floats(lat, 1, 512).use { l -> Ort.run(s, mapOf(names[0] to t, names[1] to l)).use { Ort.floatsOut(it, 0) } }
+            }
+            ram = maxOf(ram, (android.os.Debug.getNativeHeapAllocatedSize() shr 20))
+            paste(out, pred, m)
+        }
+        return out to SwapStats(targets.size, (System.nanoTime() - t0) / 1_000_000, ram)
+    }
 }
