@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.dskmusic.imagenai.ImagenAIApp
 import com.dskmusic.imagenai.Nav
 import com.dskmusic.imagenai.R
@@ -76,7 +77,7 @@ fun rememberDownloader(): (String) -> Unit {
 fun ModelsScreen(nav: Nav) {
     val mm = ImagenAIApp.models
     val download = rememberDownloader()
-    Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.ai_models)) }, navigationIcon = { BackButton { nav.pop() } }) }) { pad ->
+    Scaffold(topBar = { TopAppBar(title = { AppTitle(26.sp, showBy = false) }, navigationIcon = { BackButton { nav.pop() } }) }) { pad ->
         Column(Modifier.padding(pad).padding(horizontal = 16.dp).hintedScroll(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(stringResource(R.string.models_intro), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Catalog.groups.forEach { g ->

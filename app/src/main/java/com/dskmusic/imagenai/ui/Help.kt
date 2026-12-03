@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.dskmusic.imagenai.Nav
 import com.dskmusic.imagenai.R
 import com.dskmusic.imagenai.Screen
@@ -49,7 +50,7 @@ private val topics = listOf(
 
 @Composable
 fun HelpScreen(nav: Nav) {
-    Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.help)) }, navigationIcon = { BackButton { nav.pop() } }) }) { pad ->
+    Scaffold(topBar = { TopAppBar(title = { AppTitle(26.sp, showBy = false) }, navigationIcon = { BackButton { nav.pop() } }) }) { pad ->
         Column(Modifier.padding(pad).padding(horizontal = 16.dp).hintedScroll(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(stringResource(R.string.help_intro), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             topics.forEachIndexed { i, (t, b) -> HelpCard(stringResource(t), stringResource(b), startOpen = i == 0) }
