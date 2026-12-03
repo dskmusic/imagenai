@@ -48,6 +48,16 @@ object Diffusion {
         } finally { Ort.release("te") }
     }
 
+    @Volatile private var cachedPrompt: String? = null
+    @Volatile private var cachedEmb: FloatArray? = null
+
+    /** Como [embed] pero recuerda el último (prompt → embedding, 236 KB): regenerar o rellenar de nuevo no recarga el codificador (492 MB). */
+    fun embedCached(tok: ClipTokenizer, prompt: String, f: DiffusionFiles, accel: Boolean): FloatArray {
+        val key = prompt.trim()
+        cachedEmb?.let { if (key == cachedPrompt) return it }
+        return embed(tok, key, f, accel).also { cachedPrompt = key; cachedEmb = it }
+    }
+
     /** Carga el UNet (libera antes lo que hubiera en el hueco de texto: no coexisten). */
     fun prepareUnet(f: DiffusionFiles, accel: Boolean) { Ort.release("te"); Ort.session("unet", "unet", f.unet, accel) }
 

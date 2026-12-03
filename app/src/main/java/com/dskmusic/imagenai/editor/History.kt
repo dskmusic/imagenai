@@ -13,9 +13,9 @@ import androidx.compose.runtime.setValue
 /**
  * Un cambio deshacible: solo el rectángulo modificado (antes y después), no la imagen entera.
  * Con [canvas] = true (ampliar el lienzo) cambia el tamaño: [before]/[after] son las imágenes completas y
- * ([ox], [oy]) es dónde queda la imagen anterior dentro del lienzo nuevo.
+ * ([ox], [oy]) es dónde queda la imagen anterior dentro del lienzo nuevo, a escala [scale] (<1 si hubo que reducirla).
  */
-class Patch(val rect: Rect, val before: Bitmap, val after: Bitmap, val canvas: Boolean = false, val ox: Int = 0, val oy: Int = 0) {
+class Patch(val rect: Rect, val before: Bitmap, val after: Bitmap, val canvas: Boolean = false, val ox: Int = 0, val oy: Int = 0, val scale: Float = 1f) {
     val bytes: Long get() = before.allocationByteCount.toLong() + after.allocationByteCount
     var id = 0
 }

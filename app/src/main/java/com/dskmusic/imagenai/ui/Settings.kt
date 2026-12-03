@@ -17,6 +17,9 @@ import androidx.compose.material.icons.filled.Language
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -75,6 +78,16 @@ fun SettingsScreen(nav: Nav) {
             SwitchRow(R.string.wifi_only, R.string.wifi_only_hint, p.wifiOnly) { p.wifiOnly = it }
             SwitchRow(R.string.hires_inpaint, R.string.hires_inpaint_hint, p.hiResInpaint) { p.hiResInpaint = it }
             SwitchRow(R.string.accel, R.string.accel_hint, p.accel) { p.accel = it }
+            SwitchRow(R.string.save_meta, R.string.save_meta_hint, p.saveMeta) { p.saveMeta = it }
+            var confirmHist by remember { mutableStateOf(false) }
+            OutlinedButton({ confirmHist = true }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.history_clear)) }
+            if (confirmHist) AlertDialog(
+                onDismissRequest = { confirmHist = false },
+                title = { Text(stringResource(R.string.history_clear_title)) },
+                text = { Text(stringResource(R.string.history_clear_body)) },
+                confirmButton = { Button({ ImagenAIApp.history.clear(); confirmHist = false }) { Text(stringResource(R.string.delete)) } },
+                dismissButton = { TextButton({ confirmHist = false }) { Text(stringResource(R.string.cancel)) } },
+            )
             HorizontalDivider()
             Section(R.string.editor)
             SwitchRow(R.string.hint_scroll, R.string.hint_scroll_hint, p.hintScroll) { p.hintScroll = it }
@@ -99,6 +112,7 @@ fun SettingsScreen(nav: Nav) {
                 Text("v${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(stringResource(R.string.privacy_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                 Text(stringResource(R.string.licenses_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                Text(stringResource(R.string.ai_use_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton({
                         try { ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$DSK_MAIL")), DSK_MAIL).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { android.widget.Toast.makeText(ctx, DSK_MAIL, android.widget.Toast.LENGTH_LONG).show() }

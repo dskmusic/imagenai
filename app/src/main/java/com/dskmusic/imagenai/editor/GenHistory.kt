@@ -45,8 +45,9 @@ class GenHistory(ctx: Context) {
         return e
     }
 
-    fun load(e: GenEntry): Bitmap? = runCatching {
-        BitmapFactory.decodeFile(File(dir, "${e.id}.png").path, BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 })
+    /** [sample] > 1 decodifica reducida (miniaturas). */
+    fun load(e: GenEntry, sample: Int = 1): Bitmap? = runCatching {
+        BitmapFactory.decodeFile(File(dir, "${e.id}.png").path, BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888; inSampleSize = sample })
     }.getOrNull()
 
     @Synchronized fun remove(e: GenEntry) { items.remove(e); File(dir, "${e.id}.png").delete(); persist() }

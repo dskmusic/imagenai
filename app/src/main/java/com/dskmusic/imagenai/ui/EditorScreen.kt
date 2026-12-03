@@ -101,15 +101,8 @@ fun EditorScreen(vm: EditorViewModel, nav: Nav, onExit: () -> Unit) {
     LaunchedEffect(vm.msg?.id) {
         if (vm.msg != null) { toastShown = true; kotlinx.coroutines.delay(2400); toastShown = false }
     }
-    val bgPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) vm.setBgImage(uri) }
-    var pending by remember { mutableStateOf<com.dskmusic.imagenai.editor.SaveOptions?>(null) }
     var saveDialog by remember { mutableStateOf(false) }
-    val perm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { pending?.let { vm.save(it) } }
-    fun doSave(o: com.dskmusic.imagenai.editor.SaveOptions) {
-        if (Build.VERSION.SDK_INT < 29 && ctx.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            pending = o; perm.launch(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
-        } else vm.save(o)
-    }
+    val doSave = rememberSaveAction { vm.save(it) }
     if (saveDialog) SaveDialog(vm.imgW, vm.imgH, { saveDialog = false }) { o -> saveDialog = false; doSave(o) }
     vm.needGroup?.let { g -> NeedModelDialog(g, { vm.needGroup = null; vm.cancelPending() }, { vm.needGroup = null; vm.cancelPending(); nav.push(Screen.Models) }, { vm.needGroup = null; vm.resumePending() }) }
 
@@ -135,12 +128,12 @@ fun EditorScreen(vm: EditorViewModel, nav: Nav, onExit: () -> Unit) {
             } else if (landscape) {
                 Row(Modifier.fillMaxSize()) {
                     CanvasArea(vm, vt, scope, toastShown, Modifier.weight(1f).fillMaxHeight())
-                    Panel(vm, { bgPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, Modifier.width(340.dp).fillMaxHeight())
+                    Panel(vm, Modifier.width(340.dp).fillMaxHeight())
                 }
             } else {
                 Column(Modifier.fillMaxSize()) {
                     CanvasArea(vm, vt, scope, toastShown, Modifier.weight(1f).fillMaxWidth())
-                    Panel(vm, { bgPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, Modifier.fillMaxWidth().heightIn(max = 270.dp))
+                    Panel(vm, Modifier.fillMaxWidth().heightIn(max = 300.dp))
                 }
             }
         }

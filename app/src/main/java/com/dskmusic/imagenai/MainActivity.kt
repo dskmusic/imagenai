@@ -28,7 +28,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.dskmusic.imagenai.editor.CreateViewModel
 import com.dskmusic.imagenai.editor.EditorViewModel
+import com.dskmusic.imagenai.ui.CreateScreen
 import com.dskmusic.imagenai.ui.EditorScreen
 import com.dskmusic.imagenai.ui.ImagenAITheme
 import com.dskmusic.imagenai.ui.HelpScreen
@@ -43,6 +45,7 @@ sealed interface Screen {
     data object Tutorial : Screen
     data object Help : Screen
     data object Models : Screen
+    data object Create : Screen
     data object Editor : Screen
 }
 
@@ -59,6 +62,7 @@ class MainActivity : ComponentActivity() {
     private val incoming = mutableStateOf<Uri?>(null)
     private val vm: EditorViewModel by viewModels()
     private val snapshot by lazy { java.io.File(cacheDir, "session.png") }
+    private val maskFile by lazy { java.io.File(cacheDir, "session.mask") }
 
     /** Aplica el idioma elegido en Ajustes (automático = el del sistema). */
     override fun attachBaseContext(base: android.content.Context) {
@@ -80,11 +84,14 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         if (savedInstanceState == null) incoming.value = imageFrom(intent)
         // El sistema mató el proceso en segundo plano: se reabre la última imagen de trabajo.
-        else if (vm.work == null && snapshot.exists()) incoming.value = Uri.fromFile(snapshot)
+        else if (vm.work == null && snapshot.exists()) {
+            pendingMask = runCatching { if (maskFile.isFile) java.util.zip.InflaterInputStream(maskFile.inputStream()).use { it.readBytes() } else null }.getOrNull()
+            incoming.value = Uri.fromFile(snapshot)
+        }
         setContent { ImagenAITheme { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Root(incoming) } } }
     }
 
-    // ponytail: solo se guarda la imagen resultante (PNG); se pierden historial/máscara/original tras morir el proceso.
+    // Tras morir el proceso se recuperan la imagen de trabajo y la selección; se pierden el historial de deshacer, el original (comparar) y una tanda en curso.
     override fun onStart() { super.onStart(); ImagenAIApp.visible = true }
 
     override fun onStop() {
@@ -92,7 +99,13 @@ class MainActivity : ComponentActivity() {
         ImagenAIApp.visible = false
         val w = vm.work
         if (w == null) snapshot.delete()
-        else Thread { runCatching { snapshot.outputStream().use { w.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } } }.start()
+        else {
+            val m = vm.mask?.let { com.dskmusic.imagenai.ai.MaskOps.toBytes(it) }?.takeIf { b -> b.any { it.toInt() != 0 } }
+            Thread {
+                runCatching { snapshot.outputStream().use { w.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
+                runCatching { if (m == null) maskFile.delete() else java.util.zip.DeflaterOutputStream(maskFile.outputStream()).use { it.write(m) } }
+            }.start()
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -115,9 +128,13 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/** Selección recuperada tras morir el proceso; la consume el primer vm.open. */
+private var pendingMask: ByteArray? = null
+
 @Composable
 private fun Root(incoming: androidx.compose.runtime.MutableState<Uri?>) {
     val vm: EditorViewModel = viewModel()
+    val createVm: CreateViewModel = viewModel()
     val nav = remember { Nav(if (ImagenAIApp.prefs.tutorialDone) Screen.Home else Screen.Tutorial) }
     var leaveDlg by remember { mutableStateOf(false) }
     val leave = { vm.close(); nav.home() }
@@ -128,7 +145,7 @@ private fun Root(incoming: androidx.compose.runtime.MutableState<Uri?>) {
         androidx.compose.runtime.LaunchedEffect(uri) {
             incoming.value = null
             if (nav.current == Screen.Editor) vm.close()
-            vm.open(uri)
+            vm.open(uri, pendingMask.also { pendingMask = null })
             if (nav.current != Screen.Editor) { nav.home(); nav.push(Screen.Editor) }
         }
     }
@@ -198,6 +215,7 @@ private fun Root(incoming: androidx.compose.runtime.MutableState<Uri?>) {
             Screen.Settings -> SettingsScreen(nav)
             Screen.Help -> HelpScreen(nav)
             Screen.Models -> ModelsScreen(nav)
+        Screen.Create -> CreateScreen(createVm, vm, nav)
             Screen.Tutorial -> TutorialScreen(onDone = {
                 ImagenAIApp.prefs.tutorialDone = true
                 if (nav.stack.size > 1) nav.pop() else nav.replace(Screen.Home)

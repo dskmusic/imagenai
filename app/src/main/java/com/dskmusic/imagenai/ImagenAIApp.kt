@@ -32,6 +32,6 @@ class ImagenAIApp : Application() {
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         // ponytail: si hay una inferencia en curso no se cierra la sesión (crash nativo al volver de otra app).
-        if (level >= TRIM_MEMORY_RUNNING_LOW && !Ort.busy) Ort.releaseAll()
+        if (level >= TRIM_MEMORY_RUNNING_LOW && !Ort.busy && !Ort.pinned) Ort.releaseAll()
     }
 }

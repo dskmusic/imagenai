@@ -26,24 +26,23 @@ object Outpaint {
     const val MAX_PIXELS = 16_000_000L
     const val MAX_SIDE = 4096
 
-    /** Reduce [e] proporcionalmente si el lienzo resultante pasara de los límites. */
-    fun clamp(w: Int, h: Int, e: Extend): Extend {
-        var x = e
-        fun over() = x.width(w) > MAX_SIDE || x.height(h) > MAX_SIDE || x.width(w).toLong() * x.height(h) > MAX_PIXELS
-        var guard = 0
-        while (over() && guard++ < 40) {
-            x = Extend((x.left * 0.9f).toInt(), (x.top * 0.9f).toInt(), (x.right * 0.9f).toInt(), (x.bottom * 0.9f).toInt())
-        }
-        return x
+    /** Factor (≥1) por el que hay que reducir la imagen para que el lienzo resultante (relación exacta) quepa en los límites. */
+    fun shrinkFactor(w: Int, h: Int, e: Extend): Float {
+        val cw = e.width(w).toFloat(); val ch = e.height(h).toFloat()
+        return maxOf(1f, cw / MAX_SIDE, ch / MAX_SIDE, kotlin.math.sqrt(cw * ch / MAX_PIXELS))
     }
 
     fun run(
-        work: Bitmap, e: Extend, genMaxSide: Int,
+        work: Bitmap, ext: Extend, genMaxSide: Int,
         filler: (Bitmap, ByteArray, (Float) -> Unit) -> Patch?,
         progress: (Float) -> Unit,
     ): Patch? {
-        if (e.none) return null
-        val w = work.width; val h = work.height
+        if (ext.none) return null
+        // Si el lienzo pedido no cabe, se reduce la imagen (no la ampliación: así se mantiene la relación de aspecto).
+        val shrink = shrinkFactor(work.width, work.height, ext)
+        val src = if (shrink > 1f) Bitmap.createScaledBitmap(work, (work.width / shrink).roundToInt().coerceAtLeast(1), (work.height / shrink).roundToInt().coerceAtLeast(1), true) else work
+        val e = if (shrink > 1f) Extend((ext.left / shrink).roundToInt(), (ext.top / shrink).roundToInt(), (ext.right / shrink).roundToInt(), (ext.bottom / shrink).roundToInt()) else ext
+        val w = src.width; val h = src.height
         val cw = e.width(w); val ch = e.height(h)
         val ox = max(0, e.left); val oy = max(0, e.top)   // origen de la imagen en el lienzo
         val canvas = Bitmap.createBitmap(cw, ch, Bitmap.Config.ARGB_8888)
@@ -52,7 +51,7 @@ object Outpaint {
         val srcRow = IntArray(w); val outRow = IntArray(cw)
         for (y in 0 until ch) {
             val sy = (y - oy).coerceIn(0, h - 1)
-            work.getPixels(srcRow, 0, w, 0, sy, w, 1)
+            src.getPixels(srcRow, 0, w, 0, sy, w, 1)
             val inside = y - oy in 0 until h
             for (x in 0 until cw) {
                 val sx = (x - ox).coerceIn(0, w - 1)
@@ -61,6 +60,7 @@ object Outpaint {
             }
             canvas.setPixels(outRow, 0, cw, 0, y, cw, 1)
         }
+        if (src !== work) src.recycle()
         progress(0.02f)
         val k = if (genMaxSide > 0) max(cw, ch).toFloat() / genMaxSide else 1f
         val result: Bitmap
@@ -99,6 +99,6 @@ object Outpaint {
         }
         progress(1f)
         val before = work.copy(Bitmap.Config.ARGB_8888, false)
-        return Patch(Rect(0, 0, cw, ch), before, result, canvas = true, ox = ox, oy = oy)
+        return Patch(Rect(0, 0, cw, ch), before, result, canvas = true, ox = ox, oy = oy, scale = 1f / shrink)
     }
 }
