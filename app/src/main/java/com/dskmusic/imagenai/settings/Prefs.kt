@@ -63,6 +63,9 @@ class Prefs(ctx: Context) {
     private val _fullDec = mutableStateOf(sp.getBoolean("fullDecoder", true))
     /** VAE completo de Stable Diffusion en vez de TAESD: más detalle, algo más lento y más memoria. */
     var fullDecoder: Boolean get() = _fullDec.value; set(v) { _fullDec.value = v; sp.edit().putBoolean("fullDecoder", v).apply() }
+    private val _genAspect = mutableIntStateOf(sp.getInt("genAspect", 0))
+    /** Índice en ASPECTS (editor/Aspects.kt). */
+    var genAspect: Int get() = _genAspect.intValue; set(v) { _genAspect.intValue = v; sp.edit().putInt("genAspect", v).apply() }
     private val _genCount = mutableIntStateOf(sp.getInt("genCount", 1))
     var genCount: Int get() = _genCount.intValue; set(v) { _genCount.intValue = v; sp.edit().putInt("genCount", v).apply() }
     /** Último prompt y semilla (sobreviven a que Android mate el proceso). */
