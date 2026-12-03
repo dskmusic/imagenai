@@ -84,7 +84,7 @@
     <string name="report_block">Reportar y bloquear</string>
     <string name="report_done">Reportada y eliminada. Gracias.</string>
     <string name="history">Historial</string>
-    <string name="history_hint">Toca una imagen para recuperar su texto y semilla.</string>
+    <string name="history_hint">Toca una imagen para recuperar su texto y semilla. Mantén pulsada para borrarla.</string>
     <string name="err_no_prompt">Escribe primero una descripción.</string>
     <string name="err_prompt_blocked">Esa descripción no está permitida. Prueba con otra.</string>
     <string name="busy_gen">Creando la imagen…</string>
@@ -240,4 +240,6 @@
     <string name="blocked_body">El filtro de contenido no permite esta descripción. Modifícala e inténtalo de nuevo, o desactiva el filtro en Ajustes.</string>
     <string name="blocked_retry">Modificar y generar</string>
     <string name="image_zoom_hint">Pellizca o toca dos veces para ampliar</string>
+    <string name="history_delete_title">¿Borrar esta imagen?</string>
+    <string name="history_delete_body">Se quitará del historial. Las copias guardadas no se tocan.</string>
 </resources>

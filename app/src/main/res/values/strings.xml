@@ -84,7 +84,7 @@
     <string name="report_block">Report and block</string>
     <string name="report_done">Reported and removed. Thank you.</string>
     <string name="history">History</string>
-    <string name="history_hint">Tap an image to bring back its prompt and seed.</string>
+    <string name="history_hint">Tap an image to bring back its prompt and seed. Long-press to delete it.</string>
     <string name="err_no_prompt">Write a description first.</string>
     <string name="err_prompt_blocked">That description is not allowed. Please try something else.</string>
     <string name="busy_gen">Creating the image…</string>
@@ -240,4 +240,6 @@
     <string name="blocked_body">The content filter does not allow this description. Edit it and try again, or turn the filter off in Settings.</string>
     <string name="blocked_retry">Edit and generate</string>
     <string name="image_zoom_hint">Pinch or double-tap to zoom</string>
+    <string name="history_delete_title">Delete this image?</string>
+    <string name="history_delete_body">It will be removed from the history. Saved copies are not affected.</string>
 </resources>
