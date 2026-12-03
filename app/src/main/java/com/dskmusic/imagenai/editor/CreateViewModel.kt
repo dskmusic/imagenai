@@ -39,6 +39,8 @@ class GenResult(val entry: GenEntry, val bmp: Bitmap)
  * Texto → imagen (SDXS, 1 paso, 512×512, sin guidance). Las imágenes de una tanda se generan seguidas con semillas
  * seed, seed+1, … y cada entrada guarda su semilla exacta: repetirla con esa semilla da la misma imagen.
  */
+private const val NL = """
+"""
 private const val QUALITY = ", highly detailed, sharp focus, professional photography, intricate details, 8k"
 
 class CreateViewModel(app: Application) : AndroidViewModel(app) {
@@ -160,20 +162,14 @@ class CreateViewModel(app: Application) : AndroidViewModel(app) {
     /** Texto del fallo: dispositivo, ajustes, cadena de excepciones y las últimas líneas del logcat de la propia app. */
     private fun buildReport(e: Throwable, info: String): String {
         val sb = StringBuilder()
-        sb.append("ImagenAI ").append(com.dskmusic.imagenai.BuildConfig.VERSION_NAME).append('
-')
-        sb.append("Device: ").append(android.os.Build.MANUFACTURER).append(' ').append(android.os.Build.MODEL).append(", Android ").append(android.os.Build.VERSION.SDK_INT).append(", RAM ").append("%.1f GB".format(totalRamGb())).append('
-')
-        sb.append(info).append("
-
-").append(android.util.Log.getStackTraceString(e)).append("
---- logcat ---
-")
+        sb.append("ImagenAI ").append(com.dskmusic.imagenai.BuildConfig.VERSION_NAME).append(NL)
+        sb.append("Device: ").append(android.os.Build.MANUFACTURER).append(" ").append(android.os.Build.MODEL).append(", Android ").append(android.os.Build.VERSION.SDK_INT).append(", RAM ").append("%.1f GB".format(totalRamGb())).append(NL)
+        sb.append(info).append(NL).append(NL).append(android.util.Log.getStackTraceString(e)).append(NL).append("--- logcat ---").append(NL)
         try {
             val p = ProcessBuilder("logcat", "-d", "-t", "120").redirectErrorStream(true).start()
             sb.append(p.inputStream.bufferedReader().readText().takeLast(6000))
             p.destroy()
-        } catch (x: Throwable) { sb.append("(logcat no disponible: ").append(x.message).append(')') }
+        } catch (x: Throwable) { sb.append("(logcat no disponible: ").append(x.message).append(")") }
         return sb.toString()
     }
 
