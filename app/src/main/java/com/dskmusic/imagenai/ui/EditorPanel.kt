@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -70,9 +71,9 @@ private fun ToolTile(vm: EditorViewModel, selected: Boolean, label: Int, icon: I
     Box(
         Modifier.clip(RoundedCornerShape(14.dp)).background(if (accent) (if (selected) cs.tertiaryContainer else cs.tertiaryContainer.copy(alpha = 0.4f)) else if (selected) cs.primaryContainer else cs.surfaceContainerHigh)
             .pointerInput(Unit) { detectTapGestures(onTap = { onClick() }, onLongPress = { vm.hint(label) }) }
-            .padding(horizontal = 11.dp, vertical = 10.dp),
+            .padding(horizontal = 10.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
-    ) { Icon(icon, stringResource(label), Modifier.size(24.dp), tint = if (accent) cs.tertiary else if (selected) cs.primary else cs.onSurfaceVariant) }
+    ) { Icon(icon, stringResource(label), Modifier.size(22.dp), tint = if (accent) cs.tertiary else if (selected) cs.primary else cs.onSurfaceVariant) }
 }
 
 /** Slider compacto: etiqueta pequeña y pista más baja. */
@@ -114,21 +115,6 @@ private fun ModeSwitch(vm: EditorViewModel, busy: Boolean) {
 }
 
 @Composable
-private fun TabSwitch(vm: EditorViewModel, busy: Boolean) {
-    val cs = MaterialTheme.colorScheme
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(cs.surfaceContainerHigh).padding(3.dp)) {
-        listOf(false to R.string.tab_manual, true to R.string.tab_auto).forEach { (auto, label) ->
-            val on = vm.tool.taps == auto
-            Box(
-                Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).background(if (on) cs.secondaryContainer else Color.Transparent)
-                    .clickable(enabled = !busy) { vm.showTab(auto) }.padding(vertical = 5.dp),
-                contentAlignment = Alignment.Center,
-            ) { Text(stringResource(label), style = MaterialTheme.typography.labelMedium, color = if (on) cs.onSecondaryContainer else cs.onSurfaceVariant) }
-        }
-    }
-}
-
-@Composable
 private fun OptionsCard(content: @Composable ColumnScope.() -> Unit) {
     Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp), content = content)
@@ -146,11 +132,11 @@ internal fun Panel(vm: EditorViewModel, modifier: Modifier) {
             Box(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 4.dp)) { ModeSwitch(vm, busy) }
             Column(
                 Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 if (vm.mode == Mode.FILL) FillContent(vm, busy) else ExtendContent(vm, busy)
                 PromptCard(vm, busy)
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(4.dp))
             }
         }
     }
@@ -159,12 +145,11 @@ internal fun Panel(vm: EditorViewModel, modifier: Modifier) {
 /** Prompt (opcional) y semilla: vacío = relleno coherente (MI-GAN/LaMa); con texto = generativo (SDXS). */
 @Composable
 private fun PromptCard(vm: EditorViewModel, busy: Boolean) {
-    OptionsCard {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         OutlinedTextField(
-            vm.prompt, { vm.prompt = it }, Modifier.fillMaxWidth(), minLines = 1, maxLines = 3, enabled = !busy,
-            label = { Text(stringResource(R.string.fill_prompt)) },
+            vm.prompt, { vm.prompt = it }, Modifier.fillMaxWidth(), minLines = 1, maxLines = 2, enabled = !busy,
+            label = { Text(stringResource(if (vm.mode == Mode.EXTEND) R.string.extend_prompt_label else R.string.fill_prompt), maxLines = 1) },
         )
-        Hint(if (vm.prompt.isBlank()) R.string.fill_prompt_empty_hint else R.string.fill_prompt_gen_hint)
         if (vm.prompt.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("${stringResource(R.string.seed)}: ${vm.seed}", style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f), maxLines = 1)
             FilterChip(vm.seedLocked, { vm.seedLocked = !vm.seedLocked }, { Text(stringResource(R.string.seed_fixed), maxLines = 1) })
@@ -189,13 +174,8 @@ private fun ToolRow(content: @Composable RowScope.() -> Unit) =
 
 @Composable
 private fun FillContent(vm: EditorViewModel, busy: Boolean) {
-    TabSwitch(vm, busy)
-    if (vm.tool.taps) AutoContent(vm, busy) else ManualContent(vm, busy)
-}
-
-@Composable
-private fun ManualContent(vm: EditorViewModel, busy: Boolean) {
     ToolRow {
+        ToolTile(vm, vm.tool == Tool.TAP, R.string.tool_tap, Icons.Default.TouchApp) { vm.selectTool(Tool.TAP) }
         ToolTile(vm, vm.tool == Tool.BRUSH, R.string.tool_brush, Icons.Default.Brush) { vm.selectTool(Tool.BRUSH) }
         ToolTile(vm, vm.tool == Tool.LASSO, R.string.tool_lasso, Icons.Default.Gesture) { vm.selectTool(Tool.LASSO) }
         ToolTile(vm, vm.tool == Tool.RECT, R.string.tool_rect, Icons.Default.CropSquare) { vm.selectTool(Tool.RECT) }
@@ -203,8 +183,8 @@ private fun ManualContent(vm: EditorViewModel, busy: Boolean) {
         ToolTile(vm, vm.tool == Tool.REVERT, R.string.tool_revert, Icons.Default.Restore, accent = true) { vm.selectTool(Tool.REVERT) }
         ToolTile(vm, vm.tool == Tool.HAND, R.string.tool_hand, Icons.Default.PanTool) { vm.selectTool(Tool.HAND) }
     }
+    if (vm.tool.taps) { AutoContent(vm, busy); return }
     if (vm.tool == Tool.BRUSH || vm.tool == Tool.ERASER || vm.tool == Tool.REVERT) BrushControls(vm)
-    else Hint(if (vm.tool == Tool.HAND) R.string.hand_hint else R.string.shape_hint)
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) { CompactSlider(stringResource(R.string.expand_edge), vm.expandPx.toFloat(), 0f..30f, "${vm.expandPx} px") { vm.expandPx = it.toInt() } }
         MaskBtn(Icons.Default.InvertColors, R.string.invert, !busy) { vm.invertMask() }
@@ -220,8 +200,6 @@ private fun MaskBtn(icon: ImageVector, label: Int, enabled: Boolean, onClick: ()
 
 @Composable
 private fun AutoContent(vm: EditorViewModel, busy: Boolean) {
-    ToolRow { ToolTile(vm, vm.tool == Tool.TAP, R.string.tool_tap, Icons.Default.TouchApp) { vm.selectTool(Tool.TAP) } }
-    Hint(R.string.tap_hint)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FilterChip(vm.samPositive, { vm.samPositive = true }, { Text(stringResource(R.string.sam_positive), maxLines = 1) })
         FilterChip(!vm.samPositive, { vm.samPositive = false }, { Text(stringResource(R.string.sam_negative), maxLines = 1) })
@@ -237,9 +215,8 @@ private val ratios = listOf("1:1" to 1f, "4:3" to 4f / 3f, "3:4" to 3f / 4f, "16
 
 @Composable
 private fun ExtendContent(vm: EditorViewModel, busy: Boolean) {
-    OptionsCard {
-        Hint(R.string.extend_hint)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ratios.forEach { (label, r) -> FilterChip(false, { vm.extendToRatio(r) }, { Text(label, maxLines = 1) }, enabled = !busy) }
         }
         val sides = listOf(R.string.side_left, R.string.side_top, R.string.side_right, R.string.side_bottom)
