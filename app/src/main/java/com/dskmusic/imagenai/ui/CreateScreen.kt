@@ -11,6 +11,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -106,6 +107,7 @@ fun CreateScreen(vm: CreateViewModel, editor: EditorViewModel, nav: Nav) {
     var confirmClear by remember { mutableStateOf(false) }
     var reportDlg by remember { mutableStateOf(false) }
     var viewer by remember { mutableStateOf(false) }
+    var delEntry by remember { mutableStateOf<GenEntry?>(null) }
     val doSave = rememberSaveAction { vm.save(it) }
 
     var toastShown by remember { mutableStateOf(false) }
@@ -141,6 +143,16 @@ fun CreateScreen(vm: CreateViewModel, editor: EditorViewModel, nav: Nav) {
                     TextButton({ vm.blockedPrompt = null }) { Text(stringResource(R.string.cancel)) }
                 }
             },
+        )
+    }
+
+    delEntry?.let { e ->
+        AlertDialog(
+            onDismissRequest = { delEntry = null },
+            title = { Text(stringResource(R.string.history_delete_title)) },
+            text = { Text(stringResource(R.string.history_delete_body)) },
+            confirmButton = { Button({ ImagenAIApp.history.remove(e); delEntry = null }) { Text(stringResource(R.string.delete)) } },
+            dismissButton = { TextButton({ delEntry = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 
@@ -264,7 +276,7 @@ fun CreateScreen(vm: CreateViewModel, editor: EditorViewModel, nav: Nav) {
                     }
                     Text(stringResource(R.string.history_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(hist.toList(), key = { it.id }) { e -> HistThumb(e) { vm.load(e) } }
+                        items(hist.toList(), key = { it.id }) { e -> HistThumb(e, onLong = { delEntry = e }) { vm.load(e) } }
                     }
                 }
                 Spacer(Modifier.height(16.dp))
@@ -330,10 +342,11 @@ private fun ImageViewer(r: com.dskmusic.imagenai.editor.GenResult, busy: Boolean
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun HistThumb(e: GenEntry, onClick: () -> Unit) {
+private fun HistThumb(e: GenEntry, onLong: () -> Unit, onClick: () -> Unit) {
     val bmp by produceState<Bitmap?>(null, e.id) { value = withContext(Dispatchers.IO) { ImagenAIApp.history.load(e, 4) } }
-    Box(Modifier.size(84.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant).clickable(onClick = onClick)) {
+    Box(Modifier.size(84.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant).combinedClickable(onLongClick = onLong, onClick = onClick)) {
         bmp?.let { Image(it.asImageBitmap(), e.prompt, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
     }
 }
