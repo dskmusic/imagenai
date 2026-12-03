@@ -1,0 +1,94 @@
+{
+  "models": [
+    {
+      "id": "sdxs",
+      "group": "gen",
+      "tier": "balanced",
+      "name": "SDXS-512 DreamShaper",
+      "license": "OpenRAIL++ (CreativeML OpenRAIL-M)",
+      "minRamGb": 8,
+      "steps": 1,
+      "maxSide": 512,
+      "files": [
+        {
+          "name": "text_encoder.onnx",
+          "size": 492343259,
+          "sha256": "05c8eeddc002f6e321f0d943f93e544374af5a1b8389f75dbcf43373971732e4",
+          "url": "https://huggingface.co/kishanhk/sdxs-512-dreamshaper-onnx/resolve/0f087f64680ac5d14e29e1a7356df2b765bbbb43/onnx/text_encoder.onnx"
+        },
+        {
+          "name": "unet.onnx",
+          "size": 1379678797,
+          "sha256": "e7ed9764a60ceecfd4e1edcc14a5069f25766b6f4c1a484c78206b89dc08b0b9",
+          "url": "https://huggingface.co/kishanhk/sdxs-512-dreamshaper-onnx/resolve/0f087f64680ac5d14e29e1a7356df2b765bbbb43/onnx/unet.onnx"
+        },
+        {
+          "name": "vae_decoder.onnx",
+          "size": 4912522,
+          "sha256": "8b6bc128754340de7d1ddd3b3229a4127fb04f9bfac8087320862b5d75bf252f",
+          "url": "https://huggingface.co/kishanhk/sdxs-512-dreamshaper-onnx/resolve/0f087f64680ac5d14e29e1a7356df2b765bbbb43/onnx/vae_decoder.onnx"
+        },
+        {
+          "name": "vae_encoder.onnx",
+          "size": 136760154,
+          "sha256": "268d4398021d7bc91e91c94e4835cc5ffa471155db1b722d0a43f6d1a4f822fd",
+          "url": "https://huggingface.co/TheyCallMeHex/LCM-Dreamshaper-V7-ONNX/resolve/4029a217f9cdc0437f395738d3ab686bb910ceea/vae_encoder/model.onnx"
+        }
+      ]
+    },
+    {
+      "id": "migan",
+      "group": "inpaint",
+      "tier": "light",
+      "name": "MI-GAN",
+      "license": "MIT",
+      "files": [
+        {
+          "name": "migan_pipeline_v2.onnx",
+          "size": 28079181,
+          "sha256": "6f1f3530a1a2324b19752018ce756088b07973cda8d7d890034ace5c8a48c40b",
+          "url": "https://huggingface.co/andraniksargsyan/migan/resolve/406830d0fa60666da0071c342ad2fbc8f30c5c64/migan_pipeline_v2.onnx"
+        }
+      ],
+      "minRamGb": 3
+    },
+    {
+      "id": "lama",
+      "group": "inpaint",
+      "tier": "quality",
+      "name": "LaMa",
+      "license": "Apache-2.0",
+      "files": [
+        {
+          "name": "lama_fp32.onnx",
+          "size": 208044816,
+          "sha256": "1faef5301d78db7dda502fe59966957ec4b79dd64e16f03ed96913c7a4eb68d6",
+          "url": "https://huggingface.co/Carve/LaMa-ONNX/resolve/c3c0c9e468934d62e79c329e35d82dd09ff8c444/lama_fp32.onnx"
+        }
+      ],
+      "minRamGb": 6
+    },
+    {
+      "id": "mobilesam",
+      "group": "sam",
+      "tier": "balanced",
+      "name": "MobileSAM",
+      "license": "MIT / Apache-2.0",
+      "files": [
+        {
+          "name": "mobile_sam_image_encoder.onnx",
+          "size": 28157093,
+          "sha256": "580f5fb648ea1062c0aabc26217aed56921985f03f0cbbd852bba81d760cc749",
+          "url": "https://huggingface.co/Acly/MobileSAM/resolve/0d3b403339b4674a82493d5e97964dd78089ddc8/mobile_sam_image_encoder.onnx"
+        },
+        {
+          "name": "sam_mask_decoder_single.onnx",
+          "size": 16501323,
+          "sha256": "93915fc7c993ab9d59ab8c9ccd3bce37f7509c81ab4150a74abd4d2abbd8570d",
+          "url": "https://huggingface.co/Acly/MobileSAM/resolve/0d3b403339b4674a82493d5e97964dd78089ddc8/sam_mask_decoder_single.onnx"
+        }
+      ],
+      "minRamGb": 4
+    }
+  ]
+}
