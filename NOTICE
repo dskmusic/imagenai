@@ -1,0 +1,25 @@
+ImagenAI by DSK
+Copyright 2026 DSK
+Este producto incluye software desarrollado por DSK.
+Web del autor: https://www.dskmusic.com/dsk_dev_redirect.php
+Si redistribuyes ImagenAI o una obra derivada (el código, una aplicación compilada o un fork), debes conservar este
+archivo NOTICE y mencionar al autor original ("ImagenAI by DSK") con un enlace a la web de arriba, por ejemplo en la
+documentación, en la pantalla "Acerca de" o en Ajustes de tu aplicación (según el apartado 4(d) de la Licencia
+Apache 2.0).
+If you redistribute ImagenAI or a derivative work (source code, compiled app or fork), you must keep this NOTICE
+file and credit the original author ("ImagenAI by DSK") with a link to the website above, for example in the
+documentation, in an "About" screen or in your app's Settings (per section 4(d) of the Apache License 2.0).
+
+Libraries: AndroidX, Jetpack Compose, kotlinx.coroutines and kotlinx.serialization (Apache 2.0).
+ONNX Runtime (MIT, Copyright (c) Microsoft Corporation) is bundled to run the AI models on the device.
+
+AI models (NOT included in the app or in this repository; downloaded on demand by the user's device):
+- LaMa (Carve/LaMa-ONNX export of advimman/lama) - Apache-2.0. Suvorov et al., "Resolution-robust Large Mask Inpainting with Fourier Convolutions".
+- MI-GAN (Picsart-AI-Research/MI-GAN, ONNX export by andraniksargsyan) - MIT. Sargsyan et al., "MI-GAN: A Simple Baseline for Image Inpainting on Mobile Devices".
+- U2-Net / U2-Netp and IS-Net (xuebinqin/U-2-Net, xuebinqin/DIS; ONNX files from danielgatis/rembg releases) - Apache-2.0.
+- MobileSAM (ChaoningZhang/MobileSAM, ONNX export by Acly) - Apache-2.0 (upstream) / MIT (export).
+- PP-OCRv3 text detection (PaddlePaddle/PaddleOCR, ONNX conversion by monkt) - Apache-2.0.
+- YOLOX (Megvii-BaseDetection/YOLOX) - Apache-2.0.
+Model licenses and attributions apply to the downloaded files. LaMa was trained on the Places dataset.
+- Real-ESRGAN general x4v3 (xinntao/Real-ESRGAN, ONNX export by CoderViking) - BSD-3-Clause.
+- ncnn (Tencent/ncnn, BSD-3-Clause) runs Real-ESRGAN for upscaling; its model files (general-x4v3, NCNN format) are bundled in the app (assets/sr).
