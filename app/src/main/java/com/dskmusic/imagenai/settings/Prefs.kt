@@ -48,6 +48,9 @@ class Prefs(ctx: Context) {
     private val _saveMeta = mutableStateOf(sp.getBoolean("saveMeta", true))
     /** Incluir prompt, semilla y modelo en los metadatos (tEXt) de los PNG guardados. */
     var saveMeta: Boolean get() = _saveMeta.value; set(v) { _saveMeta.value = v; sp.edit().putBoolean("saveMeta", v).apply() }
+    private val _contentFilter = mutableStateOf(sp.getBoolean("contentFilter", true))
+    /** Filtro de prompts sexuales (el de menores no se puede desactivar). */
+    var contentFilter: Boolean get() = _contentFilter.value; set(v) { _contentFilter.value = v; sp.edit().putBoolean("contentFilter", v).apply() }
     private val _seedLocked = mutableStateOf(sp.getBoolean("seedLocked", false))
     /** Semilla fija (repetir una imagen) en vez de aleatoria. */
     var seedLocked: Boolean get() = _seedLocked.value; set(v) { _seedLocked.value = v; sp.edit().putBoolean("seedLocked", v).apply() }

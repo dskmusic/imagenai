@@ -14,7 +14,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -42,6 +41,8 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -62,6 +63,18 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -92,6 +105,7 @@ fun CreateScreen(vm: CreateViewModel, editor: EditorViewModel, nav: Nav) {
     var saveDialog by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
     var reportDlg by remember { mutableStateOf(false) }
+    var viewer by remember { mutableStateOf(false) }
     val doSave = rememberSaveAction { vm.save(it) }
 
     var toastShown by remember { mutableStateOf(false) }
@@ -109,7 +123,32 @@ fun CreateScreen(vm: CreateViewModel, editor: EditorViewModel, nav: Nav) {
         dismissButton = { TextButton({ confirmClear = false }) { Text(stringResource(R.string.cancel)) } },
     )
 
+    vm.blockedPrompt?.let { bp ->
+        var txt by remember(bp) { mutableStateOf(bp) }
+        AlertDialog(
+            onDismissRequest = { vm.blockedPrompt = null },
+            title = { Text(stringResource(R.string.blocked_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(stringResource(R.string.blocked_body), style = MaterialTheme.typography.bodyMedium)
+                    OutlinedTextField(txt, { txt = it }, Modifier.fillMaxWidth(), minLines = 2, maxLines = 5)
+                }
+            },
+            confirmButton = { Button({ vm.blockedPrompt = null; vm.prompt = txt; vm.generate() }, enabled = txt.isNotBlank()) { Text(stringResource(R.string.blocked_retry), maxLines = 1) } },
+            dismissButton = {
+                Row {
+                    TextButton({ vm.blockedPrompt = null; nav.push(Screen.Settings) }) { Text(stringResource(R.string.settings), maxLines = 1) }
+                    TextButton({ vm.blockedPrompt = null }) { Text(stringResource(R.string.cancel)) }
+                }
+            },
+        )
+    }
+
     val repCur = vm.current
+    if (viewer) {
+        if (repCur == null) viewer = false
+        else ImageViewer(repCur, busy = vm.busyRes != null, onShare = { vm.share { ctx.startActivity(it) } }, onClose = { viewer = false })
+    }
     if (reportDlg && repCur != null) AlertDialog(
         onDismissRequest = { reportDlg = false },
         title = { Text(stringResource(R.string.report_title)) },
@@ -178,9 +217,12 @@ fun CreateScreen(vm: CreateViewModel, editor: EditorViewModel, nav: Nav) {
 
                 // Resultado
                 val cur = vm.current
+                if (cur == null && busy) Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 if (cur != null) {
-                    Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
+                    Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant).clickable { viewer = true }) {
                         Image(cur.bmp.asImageBitmap(), stringResource(R.string.generated_image), Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                        // La imagen anterior se queda visible mientras se genera la nueva, con un spinner encima.
+                        if (busy) Box(Modifier.fillMaxSize().background(Color(0x66000000)), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Color.White) }
                         // Etiquetado de contenido generado con IA.
                         Surface(Modifier.align(Alignment.TopStart).padding(8.dp), shape = RoundedCornerShape(12.dp), color = Color(0x99000000)) {
                             Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -202,11 +244,15 @@ fun CreateScreen(vm: CreateViewModel, editor: EditorViewModel, nav: Nav) {
                             )
                         }
                     }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                         ActionBtn(Icons.Default.Refresh, R.string.another_seed, !busy) { vm.regenerate() }
                         ActionBtn(Icons.Default.Edit, R.string.use_as_base, !busy) {
                             vm.baseForEditor()?.let { (b, m) -> editor.openBitmap(b, m); nav.push(Screen.Editor) }
                         }
+                        ActionBtn(Icons.Default.Save, R.string.save, !busy) { saveDialog = true }
+                        ActionBtn(Icons.Default.Share, R.string.share, !busy) { vm.share { ctx.startActivity(it) } }
+                        ActionBtn(Icons.Default.Flag, R.string.report, true) { reportDlg = true }
+                    }
                         ActionBtn(Icons.Default.Save, R.string.save, !busy) { saveDialog = true }
                         ActionBtn(Icons.Default.Share, R.string.share, !busy) { vm.share { ctx.startActivity(it) } }
                         ActionBtn(Icons.Default.Flag, R.string.report, true) { reportDlg = true }
@@ -243,9 +289,48 @@ fun CreateScreen(vm: CreateViewModel, editor: EditorViewModel, nav: Nav) {
 
 @Composable
 private fun ActionBtn(icon: androidx.compose.ui.graphics.vector.ImageVector, label: Int, enabled: Boolean, onClick: () -> Unit) {
-    OutlinedButton(onClick, enabled = enabled) {
-        Icon(icon, null, Modifier.size(18.dp))
-        Text(stringResource(label), Modifier.padding(start = 4.dp), maxLines = 1)
+    FilledTonalIconButton(onClick, enabled = enabled) { Icon(icon, stringResource(label)) }
+}
+
+/** Imagen a pantalla completa: pellizco = zoom, doble toque = ampliar/ajustar; prompt, semilla, compartir y cerrar abajo. */
+@Composable
+private fun ImageViewer(r: com.dskmusic.imagenai.editor.GenResult, busy: Boolean, onShare: () -> Unit, onClose: () -> Unit) {
+    Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        var scale by remember { mutableFloatStateOf(1f) }
+        var off by remember { mutableStateOf(Offset.Zero) }
+        var size by remember { mutableStateOf(IntSize.Zero) }
+        fun clamp(o: Offset, s: Float): Offset {
+            val mx = size.width * (s - 1f) / 2f; val my = size.height * (s - 1f) / 2f
+            return Offset(o.x.coerceIn(-mx, mx), o.y.coerceIn(-my, my))
+        }
+        // El punto [at] (respecto al centro) se queda fijo al pasar de escala [scale] a [ns].
+        fun zoomTo(ns: Float, at: Offset, pan: Offset) {
+            val c = Offset(size.width / 2f, size.height / 2f); val cc = at - c
+            val s2 = ns.coerceIn(1f, 8f)
+            off = clamp(cc - (cc - off) * (s2 / scale) + pan, s2); scale = s2
+        }
+        Box(Modifier.fillMaxSize().background(Color.Black)) {
+            Image(
+                r.bmp.asImageBitmap(), stringResource(R.string.generated_image),
+                Modifier.fillMaxSize().onSizeChanged { size = it }
+                    .pointerInput(Unit) { detectTransformGestures { centroid, pan, zoom, _ -> zoomTo(scale * zoom, centroid, pan) } }
+                    .pointerInput(Unit) { detectTapGestures(onDoubleTap = { p -> if (scale > 1.01f) { scale = 1f; off = Offset.Zero } else zoomTo(3f, p, Offset.Zero) }) }
+                    .graphicsLayer { scaleX = scale; scaleY = scale; translationX = off.x; translationY = off.y },
+                contentScale = ContentScale.Fit,
+            )
+            Column(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color(0x99000000)).navigationBarsPadding().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(r.entry.prompt, color = Color.White, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Text("${stringResource(R.string.seed)}: ${r.entry.seed} · ${stringResource(R.string.ai_generated)}", color = Color(0xCCFFFFFF), style = MaterialTheme.typography.labelMedium)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    FilledTonalIconButton(onShare, enabled = !busy) { Icon(Icons.Default.Share, stringResource(R.string.share)) }
+                    Text(stringResource(R.string.image_zoom_hint), Modifier.weight(1f), color = Color(0xCCFFFFFF), style = MaterialTheme.typography.labelSmall)
+                    Button(onClose) { Icon(Icons.Default.Close, null, Modifier.size(18.dp)); Text(stringResource(R.string.close), Modifier.padding(start = 4.dp), maxLines = 1) }
+                }
+            }
+        }
     }
 }
 

@@ -234,4 +234,10 @@
     <string name="exit_title">¿Salir de ImagenAI?</string>
     <string name="exit_body">Pulsa Salir para cerrar la app.</string>
     <string name="exit_btn">Salir</string>
+    <string name="content_filter">Filtro de contenido</string>
+    <string name="content_filter_hint">Bloquea prompts sexuales. Desactivado, eres responsable de lo que generas y dónde lo compartes. El contenido sexual con menores se bloquea siempre.</string>
+    <string name="blocked_title">Prompt bloqueado</string>
+    <string name="blocked_body">El filtro de contenido no permite esta descripción. Modifícala e inténtalo de nuevo, o desactiva el filtro en Ajustes.</string>
+    <string name="blocked_retry">Modificar y generar</string>
+    <string name="image_zoom_hint">Pellizca o toca dos veces para ampliar</string>
 </resources>

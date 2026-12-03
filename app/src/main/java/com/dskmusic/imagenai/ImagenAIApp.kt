@@ -27,6 +27,7 @@ class ImagenAIApp : Application() {
         models = ModelManager(this, Catalog.load(this), prefs)
         history = GenHistory(this)
         com.dskmusic.imagenai.ai.PromptFilter.reported = prefs.reportedPrompts
+        com.dskmusic.imagenai.ai.PromptFilter.enabled = prefs.contentFilter
     }
 
     /** Libera los modelos cargados si el sistema necesita memoria. */

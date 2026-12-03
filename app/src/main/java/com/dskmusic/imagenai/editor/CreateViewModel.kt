@@ -55,6 +55,8 @@ class CreateViewModel(app: Application) : AndroidViewModel(app) {
     var selected by mutableIntStateOf(0)
 
     var msg by mutableStateOf<Msg?>(null); private set
+    /** Prompt bloqueado por el filtro: la pantalla muestra un diálogo para modificarlo. */
+    var blockedPrompt by mutableStateOf<String?>(null)
     var needGroup by mutableStateOf<String?>(null)
     var busyRes by mutableStateOf<Int?>(null); private set
     var progress by mutableFloatStateOf(0f); private set
@@ -85,7 +87,7 @@ class CreateViewModel(app: Application) : AndroidViewModel(app) {
         if (Ort.pinned) { say(R.string.busy_other); return }   // el editor está usando los modelos
         val p = prompt.trim()
         if (p.isEmpty()) { say(R.string.err_no_prompt); return }
-        if (PromptFilter.blocked(p)) { say(R.string.err_prompt_blocked); return }
+        if (PromptFilter.blocked(p)) { blockedPrompt = p; return }
         val def: ModelDef = models.selected(Catalog.GEN)?.takeIf { models.isReady(it.id) } ?: run {
             pendingRetry = { generate() }; needGroup = Catalog.GEN; return
         }
@@ -109,8 +111,6 @@ class CreateViewModel(app: Application) : AndroidViewModel(app) {
                 val emb = Diffusion.embedCached(tok, p, f, prefs.accel)
                 progress = 0.06f
                 Diffusion.prepareUnet(f, prefs.accel)
-                val first = results.size
-                withContext(Dispatchers.Main) { results.clear(); selected = 0 }
                 for (i in 0 until n) {
                     if (self?.isActive == false) throw CancellationException()
                     val s = baseSeed + i
@@ -118,7 +118,7 @@ class CreateViewModel(app: Application) : AndroidViewModel(app) {
                     progress = 0.06f + 0.94f * (i + 0.8f) / n
                     val bmp = Diffusion.decode(x0, f, prefs.accel)
                     val entry = hist.add(bmp, p, s, def.id, def.steps.coerceAtLeast(1))
-                    withContext(Dispatchers.Main) { results.add(GenResult(entry, bmp)) }
+                    withContext(Dispatchers.Main) { if (i == 0) { results.clear(); selected = 0 }; results.add(GenResult(entry, bmp)) }   // la imagen anterior se queda hasta que llega la nueva
                     progress = 0.06f + 0.94f * (i + 1f) / n
                 }
                 ok = true
