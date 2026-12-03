@@ -242,4 +242,20 @@
     <string name="image_zoom_hint">Pellizca o toca dos veces para ampliar</string>
     <string name="history_delete_title">¿Borrar esta imagen?</string>
     <string name="history_delete_body">Se quitará del historial. Las copias guardadas no se tocan.</string>
+    <string name="extend_prompt_label">¿Qué hay en la zona nueva? (opcional)</string>
+    <string name="home_archive">Archivo de generaciones</string>
+    <string name="home_archive_hint">Consulta, ordena y gestiona todo lo que has generado.</string>
+    <string name="archive_title">Archivo de generaciones</string>
+    <string name="archive_empty_title">Archivo vacío</string>
+    <string name="archive_empty_body">Todavía no has generado ninguna imagen.</string>
+    <string name="archive_sort">Ordenar</string>
+    <string name="archive_sort_new">Más recientes primero</string>
+    <string name="archive_sort_old">Más antiguas primero</string>
+    <string name="archive_sort_prompt">Prompt A–Z</string>
+    <string name="archive_select">Seleccionar</string>
+    <string name="archive_select_all">Seleccionar todo</string>
+    <string name="archive_selected">%1$d seleccionadas</string>
+    <string name="archive_count">%1$d imágenes</string>
+    <string name="archive_delete_title">¿Borrar %1$d imágenes?</string>
+    <string name="archive_reuse">Usar prompt y semilla</string>
 </resources>

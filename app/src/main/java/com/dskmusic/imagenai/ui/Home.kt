@@ -20,6 +20,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CloudDownload
+import androidx.compose.material.icons.filled.Collections
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.dskmusic.imagenai.ImagenAIApp
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Card
@@ -66,6 +74,13 @@ fun HomeScreen(vm: EditorViewModel, nav: Nav) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) { vm.open(uri); nav.push(Screen.Editor) }
     }
+    var emptyDlg by remember { mutableStateOf(false) }
+    if (emptyDlg) AlertDialog(
+        onDismissRequest = { emptyDlg = false },
+        title = { Text(stringResource(R.string.archive_empty_title)) },
+        text = { Text(stringResource(R.string.archive_empty_body)) },
+        confirmButton = { TextButton({ emptyDlg = false }) { Text(stringResource(R.string.ok)) } },
+    )
     // Los botones flotantes van después (encima) del contenido con scroll.
     Box(Modifier.fillMaxSize().systemBarsPadding()) {
         Column(
@@ -79,6 +94,9 @@ fun HomeScreen(vm: EditorViewModel, nav: Nav) {
                 HomeCard(Icons.Default.AutoAwesome, R.string.home_create, R.string.home_create_hint, primary = true) { nav.push(Screen.Create) }
                 HomeCard(Icons.Default.PhotoLibrary, R.string.home_edit, R.string.home_edit_hint, busy = vm.loading) {
                     picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                }
+                HomeCard(Icons.Default.Collections, R.string.home_archive, R.string.home_archive_hint) {
+                    if (ImagenAIApp.history.items.isEmpty()) emptyDlg = true else nav.push(Screen.Archive)
                 }
                 HomeCard(Icons.Default.CloudDownload, R.string.ai_models, R.string.home_models_hint) { nav.push(Screen.Models) }
             }
