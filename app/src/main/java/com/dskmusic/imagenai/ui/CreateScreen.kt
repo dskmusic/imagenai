@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
@@ -134,7 +135,7 @@ fun CreateScreen(vm: CreateViewModel, editor: EditorViewModel, nav: Nav) {
         // Acción principal fija abajo, fuera del scroll.
         bottomBar = {
             Surface(tonalElevation = 3.dp) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (busy) {
                         Text(stringResource(vm.busyRes ?: R.string.busy_gen), style = MaterialTheme.typography.labelLarge)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -271,7 +272,7 @@ private fun ModelInfo(ready: Boolean, nav: Nav) {
 }
 
 /** "Reportar contenido": abre el correo con los datos de la imagen (el usuario decide si lo envía). */
-private fun reportContent(ctx: android.content.Context, m: com.dskmusic.imagenai.editor.GenMeta) {
+internal fun reportContent(ctx: android.content.Context, m: com.dskmusic.imagenai.editor.GenMeta) {
     val body = ctx.getString(R.string.report_body, m.prompt, m.seed.toString(), m.model)
     try {
         ctx.startActivity(

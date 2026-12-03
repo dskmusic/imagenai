@@ -98,6 +98,14 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     /** Muestra el nombre de una herramienta (pulsación larga). */
     fun hint(res: Int) = say(res)
 
+    /** Reporte dentro de la app de un resultado generativo del editor: bloquea ese texto en este dispositivo. */
+    fun reportGenerated() {
+        val m = meta ?: return
+        prefs.reportedPrompts = prefs.reportedPrompts + PromptFilter.key(m.prompt)
+        PromptFilter.reported = prefs.reportedPrompts
+        say(R.string.report_done)
+    }
+
     // ---- herramientas ----
     var mode by mutableStateOf(Mode.FILL); private set
     var tool by mutableStateOf(Tool.BRUSH); private set
@@ -421,6 +429,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun runAi(label: Int, block: suspend () -> Unit) {
         if (busyRes != null) return
+        if (Ort.pinned) { say(R.string.busy_other); return }   // otra pantalla (Crear) está usando los modelos
         busyRes = label; progress = 0f
         Ort.pin()
         BusyService.start(ctx, label)
