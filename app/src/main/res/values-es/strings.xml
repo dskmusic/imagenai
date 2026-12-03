@@ -6,6 +6,8 @@
     <string name="back">Atrás</string>
     <string name="ok">Aceptar</string>
     <string name="cancel">Cancelar</string>
+    <string name="copy">Copiar</string>
+    <string name="err_report_title">La generación ha fallado: detalles</string>
     <string name="close">Cerrar</string>
     <string name="delete">Borrar</string>
     <string name="download">Descargar</string>

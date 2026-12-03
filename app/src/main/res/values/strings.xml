@@ -6,6 +6,8 @@
     <string name="back">Back</string>
     <string name="ok">OK</string>
     <string name="cancel">Cancel</string>
+    <string name="copy">Copy</string>
+    <string name="err_report_title">Generation failed: details</string>
     <string name="close">Close</string>
     <string name="delete">Delete</string>
     <string name="download">Download</string>

@@ -63,6 +63,8 @@ class CreateViewModel(app: Application) : AndroidViewModel(app) {
     /** Prompt bloqueado por el filtro: la pantalla muestra un diálogo para modificarlo. */
     var blockedPrompt by mutableStateOf<String?>(null)
     var needGroup by mutableStateOf<String?>(null)
+    /** Informe del último fallo de generación (para mostrarlo en un diálogo y poder copiarlo). */
+    var errorReport by mutableStateOf<String?>(null)
     var busyRes by mutableStateOf<Int?>(null); private set
     var progress by mutableFloatStateOf(0f); private set
     private var job: Job? = null
@@ -108,6 +110,7 @@ class CreateViewModel(app: Application) : AndroidViewModel(app) {
         busyRes = label; progress = 0f
         Ort.pin()
         BusyService.start(ctx, label)
+        val ctxInfo = "model=${def.id} kind=${def.kind} size=${asp.w}x${asp.h} steps=${f.steps} accel=${prefs.accel} fullDecoder=${f.fullDecoder != null} enhance=${prefs.enhancePrompt} count=$n"
         val j = viewModelScope.launch(Dispatchers.Default, CoroutineStart.LAZY) {
             val self = coroutineContext[Job]
             var ok = false
@@ -132,10 +135,13 @@ class CreateViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 // cancelado: las imágenes ya hechas se conservan
             } catch (e: OutOfMemoryError) {
+                android.util.Log.e("ImagenAI", "generate OOM", e)
                 Ort.releaseAll(); say(R.string.err_memory)
+                val r = buildReport(e, ctxInfo); withContext(Dispatchers.Main) { errorReport = r }
             } catch (e: Throwable) {
                 android.util.Log.e("ImagenAI", "generate failed", e)
                 if (isActive) say(R.string.err_ai)
+                val r = buildReport(e, ctxInfo); withContext(Dispatchers.Main) { errorReport = r }
             } finally {
                 ticker.cancel()
                 Ort.unpin()
@@ -149,6 +155,26 @@ class CreateViewModel(app: Application) : AndroidViewModel(app) {
         }
         job = j
         j.start()
+    }
+
+    /** Texto del fallo: dispositivo, ajustes, cadena de excepciones y las últimas líneas del logcat de la propia app. */
+    private fun buildReport(e: Throwable, info: String): String {
+        val sb = StringBuilder()
+        sb.append("ImagenAI ").append(com.dskmusic.imagenai.BuildConfig.VERSION_NAME).append('
+')
+        sb.append("Device: ").append(android.os.Build.MANUFACTURER).append(' ').append(android.os.Build.MODEL).append(", Android ").append(android.os.Build.VERSION.SDK_INT).append(", RAM ").append("%.1f GB".format(totalRamGb())).append('
+')
+        sb.append(info).append("
+
+").append(android.util.Log.getStackTraceString(e)).append("
+--- logcat ---
+")
+        try {
+            val p = ProcessBuilder("logcat", "-d", "-t", "120").redirectErrorStream(true).start()
+            sb.append(p.inputStream.bufferedReader().readText().takeLast(6000))
+            p.destroy()
+        } catch (x: Throwable) { sb.append("(logcat no disponible: ").append(x.message).append(')') }
+        return sb.toString()
     }
 
     /** Otra semilla distinta con el mismo prompt. */
