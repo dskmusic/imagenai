@@ -270,7 +270,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         m.eraseColor(0); maskRev++
         // Si no cambia ningún píxel (p. ej. se pinta sobre algo ya original) no se crea paso: no debe borrar el rehacer.
         if (!differs(before, after)) { before.recycle(); after.recycle(); return }
-        setWork(history.apply(w, Patch(r, before, after))); afterEdit()
+        replaceWork(history.apply(w, Patch(r, before, after))); afterEdit()
     }
 
     /** ¿Algún canal cambia más de 2? Mezclar un píxel ya original da diferencias de ±1 por redondeo: eso no es un paso. */
@@ -352,7 +352,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Cambia la imagen de trabajo; si el tamaño cambió (ampliar el lienzo) se rehacen las máscaras. */
-    private fun setWork(b: Bitmap) {
+    private fun replaceWork(b: Bitmap) {
         val old = work
         work = b
         if (old == null || old.width != b.width || old.height != b.height) {
@@ -384,7 +384,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         if (onMask && maskHist.canUndo && m != null) { maskHist.undo(m); maskRev++; samDone(); return }
         val w = work ?: return
         val canvasPatch = history.lastIsCanvas(undo = true)
-        setWork(history.undo(w))
+        replaceWork(history.undo(w))
         if (canvasPatch != null) { origX = (origX - canvasPatch.ox) / canvasPatch.scale; origY = (origY - canvasPatch.oy) / canvasPatch.scale; origScale /= canvasPatch.scale }
         afterEdit()
     }
@@ -395,7 +395,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         if (onMask && maskHist.canRedo && m != null) { maskHist.redo(m); maskRev++; samDone(); return }
         val w = work ?: return
         val canvasPatch = history.lastIsCanvas(undo = false)
-        setWork(history.redo(w))
+        replaceWork(history.redo(w))
         if (canvasPatch != null) { origX = origX * canvasPatch.scale + canvasPatch.ox; origY = origY * canvasPatch.scale + canvasPatch.oy; origScale *= canvasPatch.scale }
         afterEdit()
     }
@@ -467,7 +467,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         if (p != null && w != null) {
             val res = history.apply(w, p)
             if (p.canvas) { origX = origX * p.scale + p.ox; origY = origY * p.scale + p.oy; origScale *= p.scale; ext = Extend(0, 0, 0, 0) }
-            setWork(res); rev++; sam.invalidate(); samPoints.clear(); samBase = null
+            replaceWork(res); rev++; sam.invalidate(); samPoints.clear(); samBase = null
         }
     }
 
