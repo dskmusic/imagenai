@@ -118,7 +118,7 @@ private fun ModelCard(def: ModelDef, download: (String) -> Unit) {
                 Status.DOWNLOADING -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     LinearProgressIndicator({ st.progress }, Modifier.fillMaxWidth())
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("${(st.progress * 100).toInt()} %", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                        Text("${(st.progress * 100).toInt()} %  ·  ${(st.progress * def.totalSize / 1_048_576).toInt()} / ${def.totalSize / 1_048_576} MB" + if (st.speed > 0) "  ·  %.1f MB/s".format(st.speed / 1_048_576f) else "", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
                         OutlinedButton({ mm.cancel(def.id) }) { Text(stringResource(R.string.cancel)) }
                     }
                 }

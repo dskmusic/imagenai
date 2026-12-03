@@ -14,6 +14,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.ensureActive
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.isActive
+import com.dskmusic.imagenai.BusyService
+import com.dskmusic.imagenai.R
 import kotlinx.coroutines.launch
 import java.io.File
 import java.io.IOException
@@ -25,7 +27,7 @@ enum class Status { NONE, DOWNLOADING, READY, ERROR }
 enum class Err { NETWORK, NO_NET, SPACE, CORRUPT }
 
 /** Estado de un modelo: [progress] 0..1 (en NONE con progress > 0 hay una descarga a medias que se puede reanudar). */
-data class ModelState(val status: Status = Status.NONE, val progress: Float = 0f, val err: Err? = null)
+data class ModelState(val status: Status = Status.NONE, val progress: Float = 0f, val err: Err? = null, /** bytes/s durante la descarga */ val speed: Long = 0L)
 
 /**
  * Descarga y almacenamiento de modelos en filesDir/models/<id>/.
@@ -88,6 +90,9 @@ class ModelManager(private val ctx: Context, val defs: List<ModelDef>, private v
         val from = state(id).progress
         states[id] = ModelState(Status.DOWNLOADING, from)
         jobs[id] = scope.launch {
+            // Servicio en primer plano + CPU despierta: sin él, con la pantalla apagada Android frena la descarga (son varios GB).
+            BusyService.start(ctx, R.string.downloading_model)
+            val ticker = launch { while (true) { BusyService.update(ctx, R.string.downloading_model, state(id).progress); kotlinx.coroutines.delay(1000) } }
             try {
                 if (!isOnline()) { states[id] = ModelState(Status.NONE, from, Err.NO_NET); return@launch }
                 dir.mkdirs()
@@ -107,6 +112,9 @@ class ModelManager(private val ctx: Context, val defs: List<ModelDef>, private v
                 refresh(def); states[id] = state(id).copy(status = Status.ERROR, err = Err.CORRUPT)
             } catch (e: Exception) {
                 refresh(def); states[id] = state(id).copy(status = Status.ERROR, err = Err.NETWORK)
+            } finally {
+                ticker.cancel()
+                if (!com.dskmusic.imagenai.ai.Ort.pinned) BusyService.stop(ctx)
             }
         }
     }
@@ -153,7 +161,7 @@ class ModelManager(private val ctx: Context, val defs: List<ModelDef>, private v
                         416 -> { part.delete(); throw IOException("range") }
                         else -> throw IOException("HTTP $code")
                     }
-                    var lastTick = 0L
+                    var lastTick = 0L; var spdT = System.nanoTime(); var spdB = have; var speed = 0L
                     c.inputStream.use { inp ->
                         java.io.FileOutputStream(part, append).use { out ->
                             val buf = ByteArray(64 * 1024)
@@ -167,7 +175,8 @@ class ModelManager(private val ctx: Context, val defs: List<ModelDef>, private v
                                 if (now - lastTick > 100_000_000L) {
                                     lastTick = now
                                                     coroutineContext.ensureActive()
-                                    states[def.id] = ModelState(Status.DOWNLOADING, ((done + got).toFloat() / total).coerceIn(0f, 0.99f))
+                                    if (now - spdT > 1_000_000_000L) { speed = (got - spdB) * 1_000_000_000L / (now - spdT); spdT = now; spdB = got }
+                                    states[def.id] = ModelState(Status.DOWNLOADING, ((done + got).toFloat() / total).coerceIn(0f, 0.99f), null, speed)
                                 }
                             }
                         }
