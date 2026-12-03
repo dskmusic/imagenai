@@ -1,20 +1,20 @@
 name: Build release APK
-# Se lanza a mano desde GitHub → Actions → "Build release APK" → Run workflow.
-# Compila el APK firmado con tu keystore (secretos del repositorio) y lo publica como Release con el nombre fijo
-# "ImagenAI.apk" para que la web siempre baje la última.
+# Run manually: GitHub → Actions → "Build release APK" → Run workflow.
+# Builds the APK and AAB signed with the keystore stored in the repository secrets and publishes them as a Release
+# with fixed file names (ImagenAI.apk / ImagenAI.aab).
 on:
   workflow_dispatch:
     inputs:
       version_name:
-        description: 'Versión (vacío = la de version.properties, p. ej. 1.0.0)'
+        description: 'Version (empty = the one in version.properties, e.g. 1.0.0)'
         required: false
         type: string
       notes:
-        description: 'Novedades de esta versión (opcional)'
+        description: 'Release notes (optional)'
         required: false
         type: string
       prerelease:
-        description: 'Marcar como versión de prueba (pre-release)'
+        description: 'Mark as pre-release'
         required: false
         type: boolean
         default: false
@@ -34,40 +34,40 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: gradle
-      - name: Versión
+      - name: Version
         id: ver
         run: |
           V="${{ inputs.version_name }}"
           if [ -z "$V" ]; then V=$(grep -oP '^versionName=\K.*' version.properties | tr -d '\r '); fi
-          if [ -z "$V" ]; then echo "::error::No hay versión: rellena version.properties o el campo de la Action"; exit 1; fi
+          if [ -z "$V" ]; then echo "::error::No version: fill in version.properties or the workflow input"; exit 1; fi
           echo "name=$V" >> "$GITHUB_OUTPUT"
-          echo "Versión: $V"
-      - name: Decodificar keystore
+          echo "Version: $V"
+      - name: Decode keystore
         run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/keystore.jks"
-      - name: Permisos de gradlew
+      - name: gradlew permissions
         run: chmod +x gradlew
-      - name: Compilar APK de release firmado
+      - name: Build signed release APK
         env:
           KEYSTORE_FILE: ${{ runner.temp }}/keystore.jks
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: ./gradlew assembleRelease -PversionName=${{ steps.ver.outputs.name }} --no-daemon
-      - name: Compilar AAB de release (Google Play)
+      - name: Build release AAB (Google Play)
         env:
           KEYSTORE_FILE: ${{ runner.temp }}/keystore.jks
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: ./gradlew bundleRelease -PversionName=${{ steps.ver.outputs.name }} --no-daemon
-      - name: Preparar el APK y el AAB (nombre fijo)
+      - name: Prepare APK and AAB (fixed names)
         run: |
           APK=$(ls app/build/outputs/apk/release/*.apk | head -n 1)
           cp "$APK" ImagenAI.apk
           AAB=$(ls app/build/outputs/bundle/release/*.aab | head -n 1)
           cp "$AAB" ImagenAI.aab
           ls -lh ImagenAI.apk ImagenAI.aab
-      - name: Crear la Release
+      - name: Create the Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.ver.outputs.name }}
