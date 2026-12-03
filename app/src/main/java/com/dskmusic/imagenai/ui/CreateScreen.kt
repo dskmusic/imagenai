@@ -41,6 +41,9 @@ import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalIconButton
@@ -126,6 +129,20 @@ fun CreateScreen(vm: CreateViewModel, editor: EditorViewModel, nav: Nav) {
         dismissButton = { TextButton({ confirmClear = false }) { Text(stringResource(R.string.cancel)) } },
     )
 
+    vm.errorReport?.let { rep ->
+        val clip = androidx.compose.ui.platform.LocalClipboardManager.current
+        AlertDialog(
+            onDismissRequest = { vm.errorReport = null },
+            title = { Text(stringResource(R.string.err_report_title)) },
+            text = {
+                Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState())) {
+                    androidx.compose.foundation.text.selection.SelectionContainer { Text(rep, style = MaterialTheme.typography.bodySmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)) }
+                }
+            },
+            confirmButton = { Button({ clip.setText(androidx.compose.ui.text.AnnotatedString(rep)) }) { Text(stringResource(R.string.copy)) } },
+            dismissButton = { TextButton({ vm.errorReport = null }) { Text(stringResource(R.string.close)) } },
+        )
+    }
     vm.blockedPrompt?.let { bp ->
         var txt by remember(bp) { mutableStateOf(bp) }
         AlertDialog(
