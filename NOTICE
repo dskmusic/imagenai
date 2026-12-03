@@ -17,6 +17,8 @@ CLIP tokenizer vocabulary (vocab.json, merges.txt; OpenAI CLIP, MIT) is bundled 
 
 AI models (NOT included in the app or in this repository; downloaded on demand by the user's device):
 - SDXS-512-DreamShaper (IDKiro/sdxs-512-dreamshaper; ONNX export hosted by kishanhk) - CreativeML OpenRAIL++ (text encoder derived from CLIP / Stable Diffusion 1.5: CreativeML OpenRAIL-M).
+- LCM-DreamShaper v7 (SimianLuo/LCM_Dreamshaper_v7, based on Lykon/DreamShaper 7 and Stable Diffusion 1.5; ONNX export by TheyCallMeHex / davidb727) - CreativeML OpenRAIL-M. The mirrored UNet is a conversion of that export that stores the weights in fp16 (no other change).
+- SD-Turbo (stabilityai/sd-turbo; ONNX conversion made for this project, weights stored in fp16) - Stability AI Community License (free for personal and small-business use; see https://stability.ai/license). Built with Stability AI technology.
 - TAESD decoder (madebyollin/taesd) - MIT.
 - Stable Diffusion VAE encoder (ONNX from TheyCallMeHex/LCM-Dreamshaper-V7-ONNX) - CreativeML OpenRAIL-M / MIT.
 - LaMa (Carve/LaMa-ONNX export of advimman/lama) - Apache-2.0. Suvorov et al., "Resolution-robust Large Mask Inpainting with Fourier Convolutions". Trained on the Places dataset.
@@ -28,3 +30,4 @@ Use restrictions: the CreativeML OpenRAIL-M and OpenRAIL++ licenses forbid, amon
 harassing or deceiving people, exploiting or harming minors, producing disinformation, or sexual content depicting
 real people without consent. These restrictions are passed on to the users of ImagenAI (see the About screen).
 Model licenses and attributions apply to the downloaded files.
+Copies of the models are mirrored in the GitHub Release "models-v1" of this repository (fixed URLs) and used as a fallback when the original source is unavailable; they are byte-identical to the originals, except the two fp16-stored UNets above.

@@ -25,7 +25,7 @@ Toda la inferencia ocurre **en el dispositivo**: imágenes y textos no se suben.
 Las imágenes generadas se etiquetan como generadas con IA. Un filtro sencillo bloquea peticiones sexuales y la acción **Reportar** dentro de la app elimina la imagen y bloquea su texto en el dispositivo.
 
 ## Modelos de IA
-Los modelos **no** están en el APK ni en este repositorio. El catálogo son datos (`app/src/main/assets/models.json`). El modelo de imágenes necesita unos 8 GB de RAM para ir con soltura. Consulta [NOTICE](NOTICE) para licencias y restricciones de uso.
+Los modelos **no** están en el APK ni en este repositorio. El catálogo son datos (`app/src/main/assets/models.json`). El modelo de imágenes necesita unos 8 GB de RAM para ir con soltura. Modelos de texto a imagen: **SDXS-512** (1 paso, el más rápido), **SD-Turbo** (1 paso, mejor calidad) y **LCM-DreamShaper v7** (2-4 pasos, la mejor calidad y el más lento). Cada archivo se descarga de su fuente original y, si falla, de una copia en la [release `models-v1`](https://github.com/dskmusic/imagenai/releases/tag/models-v1) de este repositorio (con verificación SHA-256). Consulta [NOTICE](NOTICE) para licencias y restricciones de uso.
 
 ## Compilar
 Abre la carpeta en Android Studio y pulsa ▶, o ejecuta `./gradlew assembleDebug`. `local.properties` lo genera el IDE (`sdk.dir`). Solo se compila `arm64-v8a`.
