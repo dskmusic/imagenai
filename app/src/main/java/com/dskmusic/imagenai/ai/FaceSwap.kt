@@ -1,0 +1,179 @@
+package com.dskmusic.imagenai.ai
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Matrix
+import android.graphics.Paint
+import com.dskmusic.imagenai.models.ModelManager
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sqrt
+
+/** Rutas de los modelos de caras (paquete "faceswap" del catálogo, en este orden). */
+/** [accel] siempre false: con XNNPACK (ajuste "aceleración") el detector SCRFD aborta en este móvil (SIGABRT en libonnxruntime al crear la sesión). */
+class FaceFiles(val det: String, val rec: String, val swap: String, val emap: String, val restore: String, val accel: Boolean) {
+    companion object {
+        fun of(mm: ModelManager): FaceFiles? {
+            val d = mm.def("faceswap") ?: return null
+            if (!mm.isReady(d.id)) return null
+            return FaceFiles(mm.path(d, 0), mm.path(d, 1), mm.path(d, 2), mm.path(d, 3), mm.path(d, 4), false)
+        }
+    }
+}
+
+/**
+ * Cambio de caras 100 % local. Port de caras.py (PC): detección SCRFD, identidad ArcFace, intercambio inswapper_128.
+ * Hito 1: detección + identidad. Cada modelo va en su hueco de [Ort] y se libera con [release].
+ */
+object FaceSwap {
+    class Face(val box: FloatArray, val kps: FloatArray, val score: Float)
+
+    private const val SIZE = 640
+    /** Plantilla ArcFace de 5 puntos para 112 px (x, y por punto). */
+    val ARC = floatArrayOf(38.2946f, 51.6963f, 73.5318f, 51.5014f, 56.0252f, 71.7366f, 41.5493f, 92.3655f, 70.7299f, 92.2041f)
+
+    fun release() { Ort.release("fdet"); Ort.release("frec"); Ort.release("fswp") }
+
+    /** Semejanza (escala + giro + traslación) que lleva 5 puntos [src] a [dst]; devuelve [a, -b, tx, b, a, ty]. Umeyama sin reflexión (2D: forma cerrada, sin SVD). */
+    fun similarity(src: FloatArray, dst: FloatArray): FloatArray {
+        var smx = 0.0; var smy = 0.0; var dmx = 0.0; var dmy = 0.0
+        for (i in 0 until 5) { smx += src[2 * i]; smy += src[2 * i + 1]; dmx += dst[2 * i]; dmy += dst[2 * i + 1] }
+        smx /= 5; smy /= 5; dmx /= 5; dmy /= 5
+        var dot = 0.0; var cross = 0.0; var den = 0.0
+        for (i in 0 until 5) {
+            val sx = src[2 * i] - smx; val sy = src[2 * i + 1] - smy; val dx = dst[2 * i] - dmx; val dy = dst[2 * i + 1] - dmy
+            dot += sx * dx + sy * dy; cross += sx * dy - sy * dx; den += sx * sx + sy * sy
+        }
+        val a = dot / den; val b = cross / den
+        val tx = dmx - (a * smx - b * smy); val ty = dmy - (b * smx + a * smy)
+        return floatArrayOf(a.toFloat(), (-b).toFloat(), tx.toFloat(), b.toFloat(), a.toFloat(), ty.toFloat())
+    }
+
+    private fun matrix(m: FloatArray) = Matrix().apply { setValues(floatArrayOf(m[0], m[1], m[2], m[3], m[4], m[5], 0f, 0f, 1f)) }
+
+    /** Imagen [size]×[size] resultado de aplicar [m] (origen → destino) a [src]; fuera de la foto, negro. */
+    fun warp(src: Bitmap, m: FloatArray, size: Int): Bitmap {
+        val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val c = Canvas(out); c.drawColor(Color.BLACK)
+        c.drawBitmap(src, matrix(m), Paint(Paint.FILTER_BITMAP_FLAG))
+        return out
+    }
+
+    /** CHW, RGB, (v - [off]) / [div]. */
+    private fun blob(b: Bitmap, off: Float, div: Float): FloatArray {
+        val w = b.width; val h = b.height; val n = w * h
+        val px = IntArray(n).also { b.getPixels(it, 0, w, 0, 0, w, h) }
+        val o = FloatArray(3 * n)
+        for (i in 0 until n) {
+            val p = px[i]
+            o[i] = (((p shr 16) and 255) - off) / div
+            o[n + i] = (((p shr 8) and 255) - off) / div
+            o[2 * n + i] = ((p and 255) - off) / div
+        }
+        return o
+    }
+
+    private fun iou(a: FloatArray, b: FloatArray): Float {
+        val iw = max(0f, min(a[2], b[2]) - max(a[0], b[0])); val ih = max(0f, min(a[3], b[3]) - max(a[1], b[1]))
+        val inter = iw * ih
+        return inter / ((a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter)
+    }
+
+    /** Caras de la imagen, la más grande primero. */
+    fun detect(bmp: Bitmap, f: FaceFiles, thr: Float = 0.5f): List<Face> {
+        val w = bmp.width; val h = bmp.height
+        val ratio = min(SIZE / h.toFloat(), SIZE / w.toFloat())
+        val nw = max(1, (w * ratio).toInt()); val nh = max(1, (h * ratio).toInt())
+        val small = Bitmap.createScaledBitmap(bmp, nw, nh, true)
+        val px = IntArray(nw * nh).also { small.getPixels(it, 0, nw, 0, 0, nw, nh) }
+        if (small !== bmp) small.recycle()
+        val plane = SIZE * SIZE
+        val data = FloatArray(3 * plane) { -127.5f / 128f }       // lienzo negro: (0 - 127.5) / 128
+        for (y in 0 until nh) for (x in 0 until nw) {
+            val p = px[y * nw + x]; val i = y * SIZE + x
+            data[i] = (((p shr 16) and 255) - 127.5f) / 128f
+            data[plane + i] = (((p shr 8) and 255) - 127.5f) / 128f
+            data[2 * plane + i] = ((p and 255) - 127.5f) / 128f
+        }
+        val s = Ort.session("fdet", "fdet", f.det, f.accel)
+        val outs = Ort.floats(data, 1, 3, SIZE.toLong(), SIZE.toLong()).use { t ->
+            Ort.run(s, mapOf(s.inputNames.first() to t)).use { r -> Array(9) { Ort.floatsOut(r, it) } }
+        }
+        val found = ArrayList<Face>()
+        for ((i, stride) in intArrayOf(8, 16, 32).withIndex()) {
+            val sc = outs[i]; val bb = outs[i + 3]; val kp = outs[i + 6]; val n = SIZE / stride
+            for (k in sc.indices) {
+                if (sc[k] < thr) continue
+                val cell = k / 2                                   // 2 anclas por celda, mismo centro
+                val cx = (cell % n * stride).toFloat(); val cy = (cell / n * stride).toFloat()
+                val box = floatArrayOf(
+                    (cx - bb[4 * k] * stride) / ratio, (cy - bb[4 * k + 1] * stride) / ratio,
+                    (cx + bb[4 * k + 2] * stride) / ratio, (cy + bb[4 * k + 3] * stride) / ratio,
+                )
+                val kps = FloatArray(10) { j -> ((kp[10 * k + j] * stride) + (if (j % 2 == 0) cx else cy)) / ratio }
+                found.add(Face(box, kps, sc[k]))
+            }
+        }
+        found.sortByDescending { it.score }
+        val keep = ArrayList<Face>()
+        for (c in found) if (keep.none { iou(it.box, c.box) > 0.4f }) keep.add(c)
+        keep.sortByDescending { (it.box[2] - it.box[0]) * (it.box[3] - it.box[1]) }
+        return keep
+    }
+
+    private fun norm(v: FloatArray): FloatArray {
+        var s = 0.0; for (x in v) s += x * x
+        val n = sqrt(s).toFloat()
+        return FloatArray(v.size) { v[it] / n }
+    }
+
+    /** Identidad (512, norma 1) de la cara con esos puntos. */
+    fun identity(bmp: Bitmap, kps: FloatArray, f: FaceFiles): FloatArray {
+        val crop = warp(bmp, similarity(kps, ARC), 112)
+        val data = blob(crop, 127.5f, 127.5f); crop.recycle()
+        val s = Ort.session("frec", "frec", f.rec, f.accel)
+        val e = Ort.floats(data, 1, 3, 112, 112).use { t -> Ort.run(s, mapOf(s.inputNames.first() to t)).use { Ort.floatsOut(it, 0) } }
+        return norm(e)
+    }
+
+    private fun mirror(b: Bitmap) = Bitmap.createBitmap(b, 0, 0, b.width, b.height, Matrix().apply { postScale(-1f, 1f) }, true)
+
+    /** Como ImageOps.autocontrast(cutoff = 2 %) de PIL: por canal, se recorta el 2 % de cada extremo y se estira a 0..255. */
+    private fun autocontrast(b: Bitmap, cutoff: Float = 2f): Bitmap {
+        val w = b.width; val h = b.height; val n = w * h
+        val px = IntArray(n).also { b.getPixels(it, 0, w, 0, 0, w, h) }
+        val lut = Array(3) { IntArray(256) { v -> v } }
+        for (ch in 0 until 3) {
+            val shift = 16 - 8 * ch
+            val hist = IntArray(256); for (p in px) hist[(p shr shift) and 255]++
+            val cut = (cutoff * n / 100f).toInt()
+            var lo = 0; var acc = 0
+            while (lo < 255 && acc + hist[lo] <= cut) { acc += hist[lo]; lo++ }
+            var hi = 255; acc = 0
+            while (hi > 0 && acc + hist[hi] <= cut) { acc += hist[hi]; hi-- }
+            if (hi > lo) { val sc = 255f / (hi - lo); for (v in 0..255) lut[ch][v] = ((v - lo) * sc).toInt().coerceIn(0, 255) }
+        }
+        for (i in 0 until n) {
+            val p = px[i]
+            px[i] = (p and (255 shl 24)) or (lut[0][(p shr 16) and 255] shl 16) or (lut[1][(p shr 8) and 255] shl 8) or lut[2][p and 255]
+        }
+        return Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888)
+    }
+
+    /**
+     * Identidad (512) de la cara principal de una foto: media de 4 versiones (original, espejo, autocontraste, espejo + autocontraste)
+     * para que un selfi con mala luz pese menos. Lanza IllegalStateException si no hay cara.
+     */
+    fun identities(bmp: Bitmap, f: FaceFiles, onStep: (Int) -> Unit = {}): FloatArray {
+        val acc = FloatArray(512); var count = 0
+        val auto = autocontrast(bmp)
+        for ((i, v) in listOf(bmp, mirror(bmp), auto, mirror(auto)).withIndex()) {
+            detect(v, f).firstOrNull()?.let { face -> val e = identity(v, face.kps, f); for (j in 0 until 512) acc[j] += e[j]; count++ }
+            if (v !== bmp) v.recycle()
+            onStep(i + 1)
+        }
+        check(count > 0) { "no face" }
+        return norm(acc)
+    }
+}

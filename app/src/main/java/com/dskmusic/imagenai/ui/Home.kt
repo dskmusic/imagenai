@@ -21,6 +21,7 @@ import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Collections
+import androidx.compose.material.icons.filled.Face
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.getValue
@@ -92,17 +93,18 @@ fun HomeScreen(vm: EditorViewModel, nav: Nav) {
             Text(stringResource(R.string.tagline), Modifier.padding(top = 4.dp, bottom = 20.dp), maxLines = 1, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 HomeCard(Icons.Default.AutoAwesome, R.string.home_create, R.string.home_create_hint, primary = true) { nav.push(Screen.Create) }
+                HomeCard(Icons.Default.Face, R.string.home_faces, R.string.home_faces_hint) { nav.push(Screen.Faces) }
                 HomeCard(Icons.Default.PhotoLibrary, R.string.home_edit, R.string.home_edit_hint, busy = vm.loading) {
                     picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 }
                 HomeCard(Icons.Default.Collections, R.string.home_archive, R.string.home_archive_hint) {
                     if (ImagenAIApp.history.items.isEmpty()) emptyDlg = true else nav.push(Screen.Archive)
                 }
-                HomeCard(Icons.Default.CloudDownload, R.string.ai_models, R.string.home_models_hint) { nav.push(Screen.Models) }
             }
         }
         Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp)) { AttributionFooter() }
         Row(Modifier.align(Alignment.TopEnd)) {
+            IconButton({ nav.push(Screen.Models) }) { Icon(Icons.Default.CloudDownload, stringResource(R.string.ai_models)) }
             IconButton({ nav.push(Screen.Help) }) { Icon(Icons.AutoMirrored.Filled.HelpOutline, stringResource(R.string.help)) }
             IconButton({ nav.push(Screen.Settings) }) { Icon(Icons.Default.Settings, stringResource(R.string.settings)) }
         }

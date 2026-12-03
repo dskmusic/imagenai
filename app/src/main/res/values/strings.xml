@@ -26,6 +26,9 @@
     <string name="home_create_hint">Describe it and the AI draws it, offline.</string>
     <string name="home_edit">Edit a photo</string>
     <string name="home_edit_hint">Fill, remove or extend parts of any picture.</string>
+    <string name="home_faces">Swap faces</string>
+    <string name="home_faces_hint">Put a saved face on any photo, offline.</string>
+    <string name="group_faces">Face swap</string>
     <string name="home_models_hint">Download or delete the AI models.</string>
     <string name="settings">Settings</string>
     <string name="help">Help</string>

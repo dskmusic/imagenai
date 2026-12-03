@@ -39,6 +39,7 @@ import com.dskmusic.imagenai.models.Status
 fun groupTitle(g: String) = when (g) {
     Catalog.GEN -> R.string.group_gen
     Catalog.INPAINT -> R.string.group_inpaint
+    Catalog.FACES -> R.string.group_faces
     else -> R.string.group_sam
 }
 
