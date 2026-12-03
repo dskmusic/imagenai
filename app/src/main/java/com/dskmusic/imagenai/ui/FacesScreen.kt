@@ -30,6 +30,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -117,6 +118,7 @@ fun FacesScreen(nav: Nav) {
     var resultImg by remember { mutableStateOf<ImageBitmap?>(null) }
     var showOriginal by remember { mutableStateOf(false) }
     var all by remember { mutableStateOf(false) }
+    var restore by remember { mutableStateOf(1f) }
     var info by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     val ready = st?.status == Status.READY
@@ -167,7 +169,7 @@ fun FacesScreen(nav: Nav) {
                     }
                     Column {
                         Text("Cambiar caras", style = MaterialTheme.typography.titleLarge, color = cs.onPrimaryContainer)
-                        Text("Prueba · hito 2: cambio sin restaurar", style = MaterialTheme.typography.bodySmall, color = cs.onPrimaryContainer.copy(alpha = 0.8f))
+                        Text("Prueba · hito 3: cambio + restauración", style = MaterialTheme.typography.bodySmall, color = cs.onPrimaryContainer.copy(alpha = 0.8f))
                     }
                 }
             }
@@ -204,6 +206,10 @@ fun FacesScreen(nav: Nav) {
                 Text("Cambiar todas las caras", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                 Switch(all, { all = it })
             }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Restauración ${(restore * 100).toInt()} %", Modifier.padding(end = 12.dp), style = MaterialTheme.typography.bodyMedium)
+                Slider(restore, { restore = it }, Modifier.weight(1f), enabled = phase == null)
+            }
 
             // Resultado: tocar para alternar con el original
             Box(
@@ -239,11 +245,11 @@ fun FacesScreen(nav: Nav) {
                 {
                     val e = ident; val d = dst
                     if (e != null && d != null) work("Preparando…") { f ->
-                        val (res, s) = FaceSwap.swap(d, e, f, all) { phase = it }
+                        val (res, s) = FaceSwap.swap(d, e, f, all, restore) { phase = it }
                         if (s.faces == 0) { error = "No se ve ninguna cara en la foto destino."; return@work }
                         resultImg = shrink(res, 1080); showOriginal = false
                         if (res !== d) res.recycle()
-                        info = "Cambiadas ${s.faces} · intercambio ${s.swapMs} ms (${s.swapMs / s.faces} ms/cara) · RAM nativa pico ${s.ramMb} MB"
+                        info = "Detectadas ${s.detected} · cambiadas ${s.faces} · intercambio ${s.swapMs} ms" + (if (s.restoreMs > 0) " · restauración ${s.restoreMs} ms" else "") + " · RAM nativa pico ${s.ramMb} MB"
                     }
                 },
                 enabled = ready && phase == null && ident != null && dst != null,

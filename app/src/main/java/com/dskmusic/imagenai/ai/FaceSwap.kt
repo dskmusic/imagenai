@@ -195,7 +195,7 @@ object FaceSwap {
 
     // ---- intercambio (inswapper_128) ----
 
-    class SwapStats(val faces: Int, val swapMs: Long, val ramMb: Long)
+    class SwapStats(val faces: Int, val swapMs: Long, val restoreMs: Long, val ramMb: Long, val detected: Int = 0)
 
     private var emapCache: FloatArray? = null
     private var emapPath = ""
@@ -214,43 +214,53 @@ object FaceSwap {
         return norm(o)
     }
 
-    /** Máscara 128×128: elipse (14, 10, 114, 120) con desenfoque gaussiano de sigma 7 (como PIL GaussianBlur(7)); valores 0..1. */
-    private val MASK: FloatArray by lazy {
-        val b = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
-        Canvas(b).drawOval(android.graphics.RectF(14f, 10f, 114f, 120f), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
-        val px = IntArray(128 * 128).also { b.getPixels(it, 0, 128, 0, 0, 128, 128) }; b.recycle()
-        var cur = FloatArray(128 * 128) { (px[it] ushr 24) / 255f }
-        val r = 21; val sigma = 7f
-        val k = FloatArray(2 * r + 1) { kotlin.math.exp(-((it - r) * (it - r)) / (2 * sigma * sigma)) }.let { w -> val s = w.sum(); FloatArray(w.size) { w[it] / s } }
+    /** Máscara [size]×[size]: elipse (l, t, r, b) con desenfoque gaussiano de [sigma] (como PIL GaussianBlur); valores 0..1. */
+    private fun makeMask(size: Int, l: Float, t: Float, r: Float, b: Float, sigma: Float): FloatArray {
+        val bm = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        Canvas(bm).drawOval(android.graphics.RectF(l, t, r, b), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
+        val px = IntArray(size * size).also { bm.getPixels(it, 0, size, 0, 0, size, size) }; bm.recycle()
+        var cur = FloatArray(size * size) { (px[it] ushr 24) / 255f }
+        val rad = kotlin.math.ceil(sigma * 3).toInt()
+        val k = FloatArray(2 * rad + 1) { kotlin.math.exp(-((it - rad) * (it - rad)) / (2 * sigma * sigma)) }.let { w -> val s = w.sum(); FloatArray(w.size) { w[it] / s } }
         repeat(2) { pass ->           // horizontal y vertical
-            val nxt = FloatArray(128 * 128)
-            for (y in 0 until 128) for (x in 0 until 128) {
+            val nxt = FloatArray(size * size)
+            for (y in 0 until size) for (x in 0 until size) {
                 var acc = 0f
-                for (t in -r..r) {
-                    val xx = if (pass == 0) (x + t).coerceIn(0, 127) else x
-                    val yy = if (pass == 0) y else (y + t).coerceIn(0, 127)
-                    acc += cur[yy * 128 + xx] * k[t + r]
+                for (d in -rad..rad) {
+                    val xx = if (pass == 0) (x + d).coerceIn(0, size - 1) else x
+                    val yy = if (pass == 0) y else (y + d).coerceIn(0, size - 1)
+                    acc += cur[yy * size + xx] * k[d + rad]
                 }
-                nxt[y * 128 + x] = acc
+                nxt[y * size + x] = acc
             }
             cur = nxt
         }
-        cur
+        return cur
     }
 
-    private fun bilinear(src: FloatArray, off: Int, u: Float, v: Float): Float {
-        val x = u.coerceIn(0f, 127f); val y = v.coerceIn(0f, 127f)
-        val x0 = x.toInt(); val y0 = y.toInt(); val x1 = min(x0 + 1, 127); val y1 = min(y0 + 1, 127)
+    /** Intercambio: elipse (14, 10, 114, 120) en el recorte de 128, sigma 7 (igual que caras.py). */
+    private val MASK: FloatArray by lazy { makeMask(128, 14f, 10f, 114f, 120f, 7f) }
+    /** Restauración: cara (sin pelo ni cuello) en el recorte FFHQ de 512, con borde suave. ponytail: sustituye al mapa de segmentación de facexlib (ParseNet, 85 MB). */
+    private val RMASK: FloatArray by lazy { makeMask(512, 110f, 135f, 402f, 445f, 14f) }
+    /** Plantilla FFHQ de 5 puntos para 512 px (la de facexlib/GFPGAN). */
+    private val FFHQ = floatArrayOf(192.98138f, 239.94708f, 318.90277f, 240.1936f, 256.63416f, 314.01935f, 201.26117f, 371.41043f, 313.08905f, 371.15118f)
+
+    private fun bilinear(src: FloatArray, off: Int, size: Int, u: Float, v: Float): Float {
+        val x = u.coerceIn(0f, size - 1f); val y = v.coerceIn(0f, size - 1f)
+        val x0 = x.toInt(); val y0 = y.toInt(); val x1 = min(x0 + 1, size - 1); val y1 = min(y0 + 1, size - 1)
         val fx = x - x0; val fy = y - y0
-        val a = src[off + y0 * 128 + x0] * (1 - fx) + src[off + y0 * 128 + x1] * fx
-        val b = src[off + y1 * 128 + x0] * (1 - fx) + src[off + y1 * 128 + x1] * fx
+        val a = src[off + y0 * size + x0] * (1 - fx) + src[off + y0 * size + x1] * fx
+        val b = src[off + y1 * size + x0] * (1 - fx) + src[off + y1 * size + x1] * fx
         return a * (1 - fy) + b * fy
     }
 
-    /** Devuelve la cara nueva [pred] (CHW 3×128×128, 0..1) al lugar de [out] con la transformación inversa y la máscara suave. */
-    private fun paste(out: Bitmap, pred: FloatArray, m: FloatArray) {
+    /**
+     * Devuelve [pred] (CHW 3×[size]×[size], 0..1 o -1..1 si [signed]) al lugar de [out] con la transformación inversa de [m] y [mask] (por [strength]).
+     */
+    private fun paste(out: Bitmap, pred: FloatArray, m: FloatArray, size: Int, mask: FloatArray, signed: Boolean, strength: Float = 1f) {
         val inv = Matrix(); matrix(m).invert(inv)
-        val pts = floatArrayOf(0f, 0f, 128f, 0f, 0f, 128f, 128f, 128f); inv.mapPoints(pts)
+        val sz = size.toFloat()
+        val pts = floatArrayOf(0f, 0f, sz, 0f, 0f, sz, sz, sz); inv.mapPoints(pts)
         val x0 = kotlin.math.floor(minOf(pts[0], pts[2], pts[4], pts[6])).toInt().coerceAtLeast(0)
         val y0 = kotlin.math.floor(minOf(pts[1], pts[3], pts[5], pts[7])).toInt().coerceAtLeast(0)
         val x1 = kotlin.math.ceil(maxOf(pts[0], pts[2], pts[4], pts[6])).toInt().coerceAtMost(out.width)
@@ -258,40 +268,45 @@ object FaceSwap {
         val w = x1 - x0; val h = y1 - y0
         if (w <= 0 || h <= 0) return
         val px = IntArray(w * h).also { out.getPixels(it, 0, w, x0, y0, w, h) }
-        val plane = 128 * 128
+        val plane = size * size
+        val hi = size - 1f
+        fun chan(c: Int, u: Float, v: Float): Float { val s = bilinear(pred, c * plane, size, u, v); return (if (signed) (s + 1f) * 0.5f else s).coerceIn(0f, 1f) * 255f }
         for (y in 0 until h) for (x in 0 until w) {
             val X = x0 + x + 0.5f; val Y = y0 + y + 0.5f
             val u = m[0] * X + m[1] * Y + m[2] - 0.5f; val v = m[3] * X + m[4] * Y + m[5] - 0.5f   // índice de píxel en el recorte
-            if (u < 0f || v < 0f || u > 127f || v > 127f) continue
-            val a = bilinear(MASK, 0, u, v)
+            if (u < 0f || v < 0f || u > hi || v > hi) continue
+            val a = bilinear(mask, 0, size, u, v) * strength
             if (a <= 0.003f) continue
             val p = px[y * w + x]
-            val r = (((p shr 16) and 255) * (1 - a) + bilinear(pred, 0, u, v).coerceIn(0f, 1f) * 255f * a)
-            val g = (((p shr 8) and 255) * (1 - a) + bilinear(pred, plane, u, v).coerceIn(0f, 1f) * 255f * a)
-            val b = ((p and 255) * (1 - a) + bilinear(pred, 2 * plane, u, v).coerceIn(0f, 1f) * 255f * a)
+            val r = ((p shr 16) and 255) * (1 - a) + chan(0, u, v) * a
+            val g = ((p shr 8) and 255) * (1 - a) + chan(1, u, v) * a
+            val b = (p and 255) * (1 - a) + chan(2, u, v) * a
             px[y * w + x] = (p and (255 shl 24)) or (r.toInt().coerceIn(0, 255) shl 16) or (g.toInt().coerceIn(0, 255) shl 8) or b.toInt().coerceIn(0, 255)
         }
         out.setPixels(px, 0, w, x0, y0, w, h)
     }
 
     /**
-     * Pone la identidad [ident] en la cara principal de [src] (o en todas si [all]). Devuelve la imagen nueva (si no hay caras, la misma [src]).
-     * Libera el detector y ArcFace antes de cargar el intercambiador (550 MB) para no sumar RAM.
+     * Pone la identidad [ident] en la cara principal de [src] (o en todas si [all]) y la restaura con GFPGAN en la proporción [restore] (0..1;
+     * 0 = solo el cambio). Devuelve la imagen nueva (si no hay caras, la misma [src]).
+     * Un solo modelo grande cargado a la vez: detector + ArcFace → se liberan → inswapper (554 MB) → se libera → GFPGAN (337 MB).
      */
-    fun swap(src: Bitmap, ident: FloatArray, f: FaceFiles, all: Boolean, step: (String) -> Unit = {}): Pair<Bitmap, SwapStats> {
+    fun swap(src: Bitmap, ident: FloatArray, f: FaceFiles, all: Boolean, restore: Float, step: (String) -> Unit = {}): Pair<Bitmap, SwapStats> {
         step("Buscando caras…")
         val faces = detect(src, f)
-        if (faces.isEmpty()) return src to SwapStats(0, 0, 0)
+        android.util.Log.i("ImagenAI", "swap: detectadas ${faces.size} caras, todas=$all, tamaños=" + faces.joinToString { "%.0f".format(it.box[2] - it.box[0]) + "px/" + "%.2f".format(it.score) })
+        if (faces.isEmpty()) return src to SwapStats(0, 0, 0, 0)
         val targets = if (all) faces else faces.take(1)
         Ort.release("frec"); Ort.release("fdet")
         step("Cargando el intercambiador…")
         val t0 = System.nanoTime()
         val lat = latent(ident, emap(f.emap))
-        val s = Ort.session("fswp", "fswp", f.swap, f.accel)
+        val s = Ort.session("fswp", "swap", f.swap, f.accel)
         val names = s.inputNames.toList()
         val tpl = FloatArray(10) { ARC[it] * 128f / 112f }
         val out = src.copy(Bitmap.Config.ARGB_8888, true)
         var ram = 0L
+        fun sample() { ram = maxOf(ram, android.os.Debug.getNativeHeapAllocatedSize() shr 20) }
         for ((n, face) in targets.withIndex()) {
             step("Cambiando la cara ${n + 1} de ${targets.size}…")
             val m = similarity(face.kps, tpl)
@@ -300,9 +315,26 @@ object FaceSwap {
             val pred = Ort.floats(data, 1, 3, 128, 128).use { t ->
                 Ort.floats(lat, 1, 512).use { l -> Ort.run(s, mapOf(names[0] to t, names[1] to l)).use { Ort.floatsOut(it, 0) } }
             }
-            ram = maxOf(ram, (android.os.Debug.getNativeHeapAllocatedSize() shr 20))
-            paste(out, pred, m)
+            sample()
+            paste(out, pred, m, 128, MASK, false)
         }
-        return out to SwapStats(targets.size, (System.nanoTime() - t0) / 1_000_000, ram)
+        val swapMs = (System.nanoTime() - t0) / 1_000_000
+        var restoreMs = 0L
+        if (restore > 0f) {
+            step("Cargando la restauración…")
+            val t1 = System.nanoTime()
+            val g = Ort.session("fswp", "restore", f.restore, f.accel)      // mismo hueco: cierra el intercambiador antes de cargar GFPGAN
+            for ((n, face) in targets.withIndex()) {
+                step("Restaurando la cara ${n + 1} de ${targets.size}…")
+                val m = similarity(face.kps, FFHQ)
+                val crop = warp(out, m, 512)
+                val data = blob(crop, 127.5f, 127.5f); crop.recycle()
+                val pred = Ort.floats(data, 1, 3, 512, 512).use { t -> Ort.run(g, mapOf(g.inputNames.first() to t)).use { Ort.floatsOut(it, 0) } }
+                sample()
+                paste(out, pred, m, 512, RMASK, true, restore)
+            }
+            restoreMs = (System.nanoTime() - t1) / 1_000_000
+        }
+        return out to SwapStats(targets.size, swapMs, restoreMs, ram, faces.size)
     }
 }
