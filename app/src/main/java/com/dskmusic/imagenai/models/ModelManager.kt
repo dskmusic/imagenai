@@ -66,8 +66,8 @@ class ModelManager(private val ctx: Context, val defs: List<ModelDef>, private v
     private fun complete(def: ModelDef) = def.files.indices.all { file(def, it).let { f -> f.isFile && f.length() == def.files[it].size } }
 
     private fun refresh(def: ModelDef) {
-        // El UNet de tamaño fijo de versiones anteriores ya no se usa (el nuevo admite proporciones): se libera el espacio.
-        if (def.files.any { it.name == "unet_dyn.onnx" }) File(dir, "${def.id}/unet.onnx").takeIf { it.isFile }?.delete()
+        // Restos del UNet dinámico (ya no se usa): se libera el espacio.
+        File(dir, "${def.id}").listFiles { f -> f.name.startsWith("unet_dyn") }?.forEach { it.delete() }
         if (complete(def)) { states[def.id] = ModelState(Status.READY, 1f); return }
         val have = def.files.indices.sumOf { i ->
             val f = file(def, i)

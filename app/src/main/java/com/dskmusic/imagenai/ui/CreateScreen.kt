@@ -94,7 +94,6 @@ import com.dskmusic.imagenai.Nav
 import com.dskmusic.imagenai.R
 import com.dskmusic.imagenai.Screen
 import com.dskmusic.imagenai.ai.Catalog
-import com.dskmusic.imagenai.editor.ASPECTS
 import com.dskmusic.imagenai.editor.CreateViewModel
 import com.dskmusic.imagenai.editor.EditorViewModel
 import com.dskmusic.imagenai.editor.GenEntry
@@ -218,7 +217,6 @@ fun CreateScreen(vm: CreateViewModel, editor: EditorViewModel, nav: Nav) {
                     enabled = !busy,
                 )
                 ModelInfo(mm.selected(Catalog.GEN)?.let { mm.isReady(it.id) } ?: false, nav)
-                if (mm.selected(Catalog.GEN)?.kind != "lcm") AspectPicker(vm.aspect, !busy) { vm.setAspectValue(it) }
 
                 // Semilla
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -243,9 +241,9 @@ fun CreateScreen(vm: CreateViewModel, editor: EditorViewModel, nav: Nav) {
 
                 // Resultado
                 val cur = vm.current
-                if (cur == null && busy) Box(Modifier.fillMaxWidth().aspectRatio(ASPECTS[vm.aspect].let { it.w / it.h.toFloat() }).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                if (cur == null && busy) Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 if (cur != null) {
-                    Box(Modifier.fillMaxWidth().aspectRatio(cur.bmp.width / cur.bmp.height.toFloat()).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant).clickable { viewer = true }) {
+                    Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant).clickable { viewer = true }) {
                         Image(cur.bmp.asImageBitmap(), stringResource(R.string.generated_image), Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
                         // La imagen anterior se queda visible mientras se genera la nueva, con un spinner encima.
                         if (busy) Box(Modifier.fillMaxSize().background(Color(0x66000000)), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Color.White) }
@@ -411,27 +409,3 @@ internal fun ReportDialog(vm: CreateViewModel, r: com.dskmusic.imagenai.editor.G
     )
 }
 
-/** Selector de proporción: cada opción dibuja su forma (rectángulo proporcional) y debajo la relación. */
-@Composable
-private fun AspectPicker(sel: Int, enabled: Boolean, onSel: (Int) -> Unit) {
-    val on = MaterialTheme.colorScheme.primary; val off = MaterialTheme.colorScheme.onSurfaceVariant
-    Row(Modifier.horizontalScrollCompat(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        ASPECTS.forEachIndexed { i, a ->
-            val c = if (i == sel) on else off
-            Surface(
-                shape = RoundedCornerShape(12.dp), color = if (i == sel) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-                modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(enabled = enabled) { onSel(i) },
-            ) {
-                Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    androidx.compose.foundation.Canvas(Modifier.size(34.dp)) {
-                        val k = size.minDimension / maxOf(a.w, a.h)
-                        val rw = a.w * k; val rh = a.h * k
-                        drawRoundRect(c, androidx.compose.ui.geometry.Offset((size.width - rw) / 2, (size.height - rh) / 2), androidx.compose.ui.geometry.Size(rw, rh),
-                            androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()), style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
-                    }
-                    Text(a.label, style = MaterialTheme.typography.labelMedium, color = c, maxLines = 1)
-                }
-            }
-        }
-    }
-}
