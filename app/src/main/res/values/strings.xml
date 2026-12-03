@@ -79,6 +79,9 @@
     <string name="report_body_dlg">The image is removed from this phone and its description is blocked from now on. You can also email it to the developer.</string>
     <string name="report_remove">Report and remove</string>
     <string name="report_email">Email</string>
+    <string name="busy_other">Another AI job is running. Wait for it to finish.</string>
+    <string name="report_body_edit">The description used for this edit will be blocked on this device. You can also email it to the developer.</string>
+    <string name="report_block">Report and block</string>
     <string name="report_done">Reported and removed. Thank you.</string>
     <string name="history">History</string>
     <string name="history_hint">Tap an image to bring back its prompt and seed.</string>

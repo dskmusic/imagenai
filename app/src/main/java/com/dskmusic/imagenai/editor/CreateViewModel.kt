@@ -82,6 +82,7 @@ class CreateViewModel(app: Application) : AndroidViewModel(app) {
     /** Genera [count] imágenes. Con semilla no fija se elige una nueva; con semilla fija se repite exactamente. */
     fun generate() {
         if (busyRes != null) return
+        if (Ort.pinned) { say(R.string.busy_other); return }   // el editor está usando los modelos
         val p = prompt.trim()
         if (p.isEmpty()) { say(R.string.err_no_prompt); return }
         if (PromptFilter.blocked(p)) { say(R.string.err_prompt_blocked); return }
@@ -189,6 +190,7 @@ class CreateViewModel(app: Application) : AndroidViewModel(app) {
             }
             return
         }
+        if (Ort.pinned) { say(R.string.busy_other); return }
         val label = R.string.busy_upscale
         busyRes = label; progress = 0f
         Ort.pin()
