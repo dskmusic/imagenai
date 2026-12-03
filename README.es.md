@@ -4,6 +4,14 @@
 
 [English](README.md)
 
+## Capturas
+<p align="center">
+  <img src="docs/screenshots/01.jpg" width="23%" />
+  <img src="docs/screenshots/02.jpg" width="23%" />
+  <img src="docs/screenshots/03.jpg" width="23%" />
+  <img src="docs/screenshots/04.jpg" width="23%" />
+</p>
+
 ## Funciones
 - **Crear imagen** (texto → imagen) con SDXS-512-DreamShaper: un paso de difusión, 512×512, hasta 4 imágenes por tanda, **semilla** fija o aleatoria (mismo texto + semilla = misma imagen), historial local y “Editar” para seguir en el editor.
 - **Rellenar** una zona pintada (pincel, goma, lazo, rectángulo o selección con un toque con MobileSAM): con texto la IA lo dibuja (inpainting generativo); sin texto se elimina el objeto con MI-GAN / LaMa.

@@ -4,6 +4,14 @@
 
 [Español](README.es.md)
 
+## Screenshots
+<p align="center">
+  <img src="docs/screenshots/01.jpg" width="23%" />
+  <img src="docs/screenshots/02.jpg" width="23%" />
+  <img src="docs/screenshots/03.jpg" width="23%" />
+  <img src="docs/screenshots/04.jpg" width="23%" />
+</p>
+
 ## Features
 - **Create image** (text → image) with SDXS-512-DreamShaper: one diffusion step, 512×512, up to 4 images per batch, fixed or random **seed** (same prompt + seed = same image), local history and “Edit” to continue in the editor.
 - **Fill** a painted area (brush, eraser, lasso, rectangle, or tap-to-select with MobileSAM): with a prompt the AI draws it (generative inpainting); without a prompt the object is removed with MI-GAN / LaMa.
