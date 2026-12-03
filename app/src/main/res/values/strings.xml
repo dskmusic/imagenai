@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">ImagenAI by DSK</string>
-    <string name="tagline">Create and edit images with AI — everything runs on your device.</string>
+    <string name="tagline">Create and edit images with AI</string>
     <string name="made_with">Made with ❤️ by</string>
     <string name="back">Back</string>
     <string name="ok">OK</string>
