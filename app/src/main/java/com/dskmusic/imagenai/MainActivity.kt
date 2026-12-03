@@ -47,6 +47,7 @@ sealed interface Screen {
     data object Help : Screen
     data object Models : Screen
     data object Create : Screen
+    data object Faces : Screen
     data object Archive : Screen
     data object Editor : Screen
 }
@@ -218,6 +219,7 @@ private fun Root(incoming: androidx.compose.runtime.MutableState<Uri?>) {
             Screen.Help -> HelpScreen(nav)
             Screen.Models -> ModelsScreen(nav)
             Screen.Create -> CreateScreen(createVm, vm, nav)
+            Screen.Faces -> com.dskmusic.imagenai.ui.FacesScreen(nav)
             Screen.Archive -> com.dskmusic.imagenai.ui.ArchiveScreen(createVm, nav)
             Screen.Tutorial -> TutorialScreen(onDone = {
                 ImagenAIApp.prefs.tutorialDone = true

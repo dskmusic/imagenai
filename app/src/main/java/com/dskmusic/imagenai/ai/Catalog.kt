@@ -44,10 +44,12 @@ object Catalog {
     /** Relleno sin prompt (MI-GAN ligero / LaMa calidad). */
     const val INPAINT = "inpaint"
     const val SAM = "sam"
-    val groups = listOf(GEN, INPAINT, SAM)
+    /** Cambio de caras: detector, identidad, intercambiador y restauración (un solo paquete). */
+    const val FACES = "faces"
+    val groups = listOf(GEN, INPAINT, SAM, FACES)
 
     /** Modelo por defecto de cada función (el más ligero). */
-    private val defaults = mapOf(GEN to "sdxs", INPAINT to "migan", SAM to "mobilesam")
+    private val defaults = mapOf(GEN to "sdxs", INPAINT to "migan", SAM to "mobilesam", FACES to "faceswap")
 
     fun load(ctx: Context): List<ModelDef> =
         Json { ignoreUnknownKeys = true }

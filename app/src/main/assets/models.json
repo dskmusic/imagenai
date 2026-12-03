@@ -122,6 +122,46 @@
         }
       ],
       "minRamGb": 4
+    },
+    {
+      "id": "faceswap",
+      "group": "faces",
+      "tier": "quality",
+      "name": "Faceswap + GFPGAN",
+      "license": "No comercial (InsightFace) / Apache-2.0 (GFPGAN)",
+      "files": [
+        {
+          "name": "det_10g.onnx",
+          "size": 16923827,
+          "sha256": "5838f7fe053675b1c7a08b633df49e7af5495cee0493c7dcf6697200b85b5b91",
+          "url": "https://github.com/dskmusic/imagenai/releases/download/models-v1/faceswap.det_10g.onnx"
+        },
+        {
+          "name": "w600k_r50.onnx",
+          "size": 174383860,
+          "sha256": "4c06341c33c2ca1f86781dab0e829f88ad5b64be9fba56e56bc9ebdefc619e43",
+          "url": "https://github.com/dskmusic/imagenai/releases/download/models-v1/faceswap.w600k_r50.onnx"
+        },
+        {
+          "name": "inswapper_128.onnx",
+          "size": 554253681,
+          "sha256": "e4a3f08c753cb72d04e10aa0f7dbe3deebbf39567d4ead6dce08e98aa49e16af",
+          "url": "https://github.com/dskmusic/imagenai/releases/download/models-v1/faceswap.inswapper_128.onnx"
+        },
+        {
+          "name": "emap.bin",
+          "size": 1048576,
+          "sha256": "370af5bf707dafdbea8a40448d697d9697610bd223ecf92887af9c9cc7055ac8",
+          "url": "https://github.com/dskmusic/imagenai/releases/download/models-v1/faceswap.emap.bin"
+        },
+        {
+          "name": "gfpgan_v1.4.onnx",
+          "size": 337590246,
+          "sha256": "c9923a1950f532b7472d7bc82131ae8b7e7e760afbe033b4854f29414cea0d7d",
+          "url": "https://github.com/dskmusic/imagenai/releases/download/models-v1/faceswap.gfpgan_v1.4.onnx"
+        }
+      ],
+      "minRamGb": 6
     }
   ]
 }

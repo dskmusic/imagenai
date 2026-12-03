@@ -26,6 +26,9 @@
     <string name="home_create_hint">Descríbela y la IA la dibuja, sin conexión.</string>
     <string name="home_edit">Editar una foto</string>
     <string name="home_edit_hint">Rellena, elimina o amplía partes de cualquier imagen.</string>
+    <string name="home_faces">Cambiar caras</string>
+    <string name="home_faces_hint">Pon una cara guardada en cualquier foto, sin conexión.</string>
+    <string name="group_faces">Cambio de caras</string>
     <string name="home_models_hint">Descarga o borra los modelos de IA.</string>
     <string name="settings">Ajustes</string>
     <string name="help">Ayuda</string>
