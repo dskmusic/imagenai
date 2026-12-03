@@ -58,6 +58,7 @@ class Prefs(ctx: Context) {
     var lastSeed: Long get() = sp.getLong("lastSeed", 0L); set(v) { sp.edit().putLong("lastSeed", v).apply() }
     /** Prompt del relleno/ampliación en el editor. */
     var fillPrompt: String get() = sp.getString("fillPrompt", "") ?: ""; set(v) { sp.edit().putString("fillPrompt", v).apply() }
+    var reportedPrompts: Set<String> get() = sp.getStringSet("reported", emptySet()) ?: emptySet(); set(v) { sp.edit().putStringSet("reported", v).apply() }
     val recents: List<Int> get() = _recents.value
 
     fun addRecent(c: Int) {

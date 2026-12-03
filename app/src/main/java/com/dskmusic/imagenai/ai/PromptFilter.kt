@@ -15,12 +15,18 @@ object PromptFilter {
     private fun norm(s: String): String =
         Normalizer.normalize(s, Normalizer.Form.NFC).lowercase(Locale.ROOT)
 
+    /** Textos reportados por el usuario en la app (se guardan en Prefs): se bloquean a partir de entonces. */
+    @Volatile var reported: Set<String> = emptySet()
+
     /** true si el texto no debe enviarse al modelo. */
     fun blocked(prompt: String): Boolean {
         val t = norm(prompt)
+        if (norm(prompt).trim() in reported) return true
         if (sexual.containsMatchIn(t)) return true
         return false
     }
+
+    fun key(prompt: String) = norm(prompt).trim()
 
     /** true si además menciona menores (nunca se debe permitir; se usa para el aviso más serio). */
     fun involvesMinors(prompt: String): Boolean = minors.containsMatchIn(norm(prompt)) && sexual.containsMatchIn(norm(prompt))
