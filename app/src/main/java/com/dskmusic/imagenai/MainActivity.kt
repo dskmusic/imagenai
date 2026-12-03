@@ -9,6 +9,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.AlertDialog
@@ -88,7 +89,7 @@ class MainActivity : ComponentActivity() {
             pendingMask = runCatching { if (maskFile.isFile) java.util.zip.InflaterInputStream(maskFile.inputStream()).use { it.readBytes() } else null }.getOrNull()
             incoming.value = Uri.fromFile(snapshot)
         }
-        setContent { ImagenAITheme { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Root(incoming) } } }
+        setContent { ImagenAITheme { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Box(Modifier.fillMaxSize().imePadding()) { Root(incoming) } } } }
     }
 
     // Tras morir el proceso se recuperan la imagen de trabajo y la selección; se pierden el historial de deshacer, el original (comparar) y una tanda en curso.

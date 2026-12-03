@@ -10,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -88,6 +89,7 @@ import com.dskmusic.imagenai.editor.Mode
 import com.dskmusic.imagenai.editor.Tool
 import kotlinx.coroutines.CoroutineScope
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun EditorScreen(vm: EditorViewModel, nav: Nav, onExit: () -> Unit) {
     val ctx = LocalContext.current
@@ -146,8 +148,10 @@ fun EditorScreen(vm: EditorViewModel, nav: Nav, onExit: () -> Unit) {
                 }
             } else {
                 Column(Modifier.fillMaxSize()) {
-                    CanvasArea(vm, vt, scope, toastShown, Modifier.weight(1f).fillMaxWidth())
-                    Panel(vm, Modifier.fillMaxWidth().heightIn(max = 300.dp))
+                    // Con el teclado abierto el panel ocupa todo el espacio libre (el lienzo se oculta) para que el cuadro de texto se vea.
+                    val kb = androidx.compose.foundation.layout.WindowInsets.isImeVisible
+                    if (!kb) CanvasArea(vm, vt, scope, toastShown, Modifier.weight(1f).fillMaxWidth())
+                    Panel(vm, if (kb) Modifier.fillMaxWidth().weight(1f) else Modifier.fillMaxWidth().heightIn(max = 300.dp))
                 }
             }
         }
