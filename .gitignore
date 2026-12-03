@@ -34,7 +34,8 @@ prompt_*.txt
 icono.png
 playstore/
 HTML/
-docs/
+docs/*
+!docs/screenshots/
 manuales/
 screenshots/
 capturas/
