@@ -52,10 +52,10 @@ class ModelManager(private val ctx: Context, val defs: List<ModelDef>, private v
     fun path(def: ModelDef, index: Int = 0): String = file(def, index).absolutePath
 
     /** Piezas de difusión del modelo (texto, UNet, decodificador, codificador) con sus parámetros; [steps] se limita a lo que admite. */
-    fun diffusion(def: ModelDef, steps: Int = prefs.genSteps): com.dskmusic.imagenai.ai.DiffusionFiles =
+    fun diffusion(def: ModelDef, steps: Int = prefs.genSteps, needFull: Boolean = false): com.dskmusic.imagenai.ai.DiffusionFiles =
         com.dskmusic.imagenai.ai.DiffusionFiles(
             path(def, 0), path(def, 1), path(def, 2), path(def, 3),
-            if (prefs.fullDecoder && def.files.size > 4 && def.files[4].name == "vae_full.onnx") path(def, 4) else null,
+            if ((prefs.fullDecoder || needFull) && def.files.size > 4 && def.files[4].name == "vae_full.onnx") path(def, 4) else null,
             def.kind, if (def.kind == "lcm") steps.coerceIn(2, def.steps.coerceAtLeast(2)) else 1, def.guidance, def.condDim, def.embedDim, def.padId,
         )
     fun state(id: String): ModelState = states[id] ?: ModelState()
@@ -64,6 +64,8 @@ class ModelManager(private val ctx: Context, val defs: List<ModelDef>, private v
     private fun complete(def: ModelDef) = def.files.indices.all { file(def, it).let { f -> f.isFile && f.length() == def.files[it].size } }
 
     private fun refresh(def: ModelDef) {
+        // El UNet de tamaño fijo de versiones anteriores ya no se usa (el nuevo admite proporciones): se libera el espacio.
+        if (def.files.any { it.name == "unet_dyn.onnx" }) File(dir, "${def.id}/unet.onnx").takeIf { it.isFile }?.delete()
         if (complete(def)) { states[def.id] = ModelState(Status.READY, 1f); return }
         val have = def.files.indices.sumOf { i ->
             val f = file(def, i)

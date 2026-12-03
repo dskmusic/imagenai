@@ -74,10 +74,10 @@ object Diffusion {
     fun prepareUnet(f: DiffusionFiles, accel: Boolean) { Ort.release("te"); Ort.session("unet", f.unet, f.unet, accel) }
 
     /** Predicción de ruido ε del UNet para [x] en el instante [t] (con timestep_cond si el modelo es LCM). */
-    private fun predictEps(x: FloatArray, t: Int, emb: FloatArray, f: DiffusionFiles, accel: Boolean): FloatArray {
+    private fun predictEps(x: FloatArray, t: Int, emb: FloatArray, f: DiffusionFiles, accel: Boolean, lw: Int = LAT, lh: Int = LAT): FloatArray {
         val s = Ort.session("unet", f.unet, f.unet, accel)
         val cond = if (f.condDim > 0) guidanceEmbedding(f.guidance - 1f, f.condDim) else null
-        return Ort.floats(x, 1, 4, LAT.toLong(), LAT.toLong()).use { tz ->
+        return Ort.floats(x, 1, 4, lh.toLong(), lw.toLong()).use { tz ->
             Ort.longs(longArrayOf(t.toLong()), 1).use { tt ->
                 Ort.floats(emb, 1, 77, f.embedDim.toLong()).use { te ->
                     val inputs = mutableMapOf("sample" to tz, "timestep" to tt, "encoder_hidden_states" to te)
@@ -104,8 +104,8 @@ object Diffusion {
     }
 
     /** Un paso del UNet: devuelve el latente x0 estimado a partir de [zt] (= ruido puro o mezcla con el latente conocido). */
-    fun x0(zt: FloatArray, emb: FloatArray, f: DiffusionFiles, accel: Boolean): FloatArray = timed("unet") {
-        val eps = predictEps(zt, 999, emb, f, accel)
+    fun x0(zt: FloatArray, emb: FloatArray, f: DiffusionFiles, accel: Boolean, lw: Int = LAT, lh: Int = LAT): FloatArray = timed("unet") {
+        val eps = predictEps(zt, 999, emb, f, accel, lw, lh)
         FloatArray(zt.size) { (zt[it] - S1 * eps[it]) / S0 }
     }
 
@@ -130,10 +130,10 @@ object Diffusion {
      * de cada instante, fuera; al final se mezcla con el original). [tick] recibe la fracción hecha (0..1) tras cada paso.
      * "euler1": un paso (x0 = (z − √(1−ᾱ)·ε)/√ᾱ). "lcm": el bucle del LCMScheduler de diffusers (comprobado en escritorio).
      */
-    fun sample(emb: FloatArray, seed: Long, f: DiffusionFiles, accel: Boolean, known: Known? = null, tick: (Float) -> Unit = {}): FloatArray {
+    fun sample(emb: FloatArray, seed: Long, f: DiffusionFiles, accel: Boolean, known: Known? = null, lw: Int = LAT, lh: Int = LAT, tick: (Float) -> Unit = {}): FloatArray {
         if (f.kind != "lcm") {
-            val zt = if (known == null) noise(seed) else blendInput(known.z0, known.mask, seed)
-            val x0 = x0(zt, emb, f, accel)
+            val zt = if (known == null) noise(seed, 4 * lw * lh) else blendInput(known.z0, known.mask, seed)
+            val x0 = x0(zt, emb, f, accel, lw, lh)
             tick(1f)
             return if (known == null) x0 else blendOutput(x0, known.z0, known.mask)
         }
@@ -169,7 +169,8 @@ object Diffusion {
     }
 
     /** Texto → latente x0 con la semilla dada. */
-    fun generateLatent(emb: FloatArray, seed: Long, f: DiffusionFiles, accel: Boolean, tick: (Float) -> Unit = {}): FloatArray = sample(emb, seed, f, accel, null, tick)
+    /** [lw]×[lh] = tamaño del latente (imagen / 8); solo los modelos de 1 paso admiten otras proporciones. */
+    fun generateLatent(emb: FloatArray, seed: Long, f: DiffusionFiles, accel: Boolean, lw: Int = LAT, lh: Int = LAT, tick: (Float) -> Unit = {}): FloatArray = sample(emb, seed, f, accel, null, lw, lh, tick)
 
     /** Entrada del UNet para inpainting: ruido donde [mask] (0..1 por celda de latente) y latente conocido con ruido fuera. */
     fun blendInput(z0: FloatArray, mask: FloatArray, seed: Long): FloatArray {
@@ -191,15 +192,16 @@ object Diffusion {
     }
 
     /** Latente → bitmap 512×512 opaco. Carga el decodificador TAESD (pequeño: 5 MB) y lo deja en su hueco. */
-    fun decode(lat: FloatArray, f: DiffusionFiles, accel: Boolean): Bitmap = timed("vae decode") {
+    fun decode(lat: FloatArray, f: DiffusionFiles, accel: Boolean, w: Int = SIZE, h: Int = SIZE): Bitmap = timed("vae decode") {
         fun run(path: String, scale: Float): FloatArray {
             val s = Ort.session("dec", path, path, accel)
             val inp = if (scale == 1f) lat else FloatArray(lat.size) { lat[it] / scale }
-            return Ort.floats(inp, 1, 4, LAT.toLong(), LAT.toLong()).use { t -> Ort.run(s, mapOf(s.inputNames.first() to t)).use { Ort.floatsOut(it, 0) } }
+            return Ort.floats(inp, 1, 4, (h / 8).toLong(), (w / 8).toLong()).use { t -> Ort.run(s, mapOf(s.inputNames.first() to t)).use { Ort.floatsOut(it, 0) } }
         }
-        // VAE completo de SD (más detalle, ~1 GB de pico); si no hay memoria o falla, TAESD.
-        val out = f.fullDecoder?.let { fd -> try { run(fd, 0.18215f) } catch (e: Throwable) { if (e is kotlinx.coroutines.CancellationException) throw e; android.util.Log.w("ImagenAI", "full VAE failed, TAESD", e); Ort.releaseAll(); null } } ?: run(f.decoder, 1f)
-        val n = SIZE * SIZE
+        // VAE completo de SD (más detalle, ~1 GB de pico); si no hay memoria o falla, TAESD (solo 512×512: su tamaño es fijo).
+        val square = w == SIZE && h == SIZE
+        val out = f.fullDecoder?.let { fd -> try { run(fd, 0.18215f) } catch (e: Throwable) { if (e is kotlinx.coroutines.CancellationException || !square) throw e; android.util.Log.w("ImagenAI", "full VAE failed, TAESD", e); Ort.releaseAll(); null } } ?: run(f.decoder, 1f)
+        val n = w * h
         val px = IntArray(n)
         for (i in 0 until n) {
             val r = (((out[i] + 1f) * 127.5f) + 0.5f).toInt().coerceIn(0, 255)
@@ -207,7 +209,7 @@ object Diffusion {
             val b = (((out[2 * n + i] + 1f) * 127.5f) + 0.5f).toInt().coerceIn(0, 255)
             px[i] = (255 shl 24) or (r shl 16) or (g shl 8) or b
         }
-        Bitmap.createBitmap(px, SIZE, SIZE, Bitmap.Config.ARGB_8888)
+        Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888)
     }
 
     /** Bitmap 512×512 → latente escalado (×0,18215). Carga el codificador VAE (136 MB). */

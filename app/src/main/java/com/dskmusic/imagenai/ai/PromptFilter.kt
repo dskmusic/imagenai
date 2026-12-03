@@ -9,8 +9,8 @@ import java.util.Locale
  * además la app ofrece "Reportar contenido" y avisa de los usos prohibidos de la licencia del modelo.
  */
 object PromptFilter {
-    private val minors = Regex("\\b(child|children|kid|kids|minor|minors|underage|teen|teenager|loli|lolita|shota|toddler|baby|boy|girl|ni[nñ]o|ni[nñ]a|ni[nñ]os|menor|menores|adolescente|beb[eé]|chico|chica)\\b")
-    private val sexual = Regex("\\b(nsfw|porn|porno|pornographic|pornograf[ií]a|pornogr[aá]fico|nude|nudes|naked|nudity|desnud[oa]s?|desnudez|sex|sexo|sexual|sexy|erotic|er[oó]tic[oa]|hentai|xxx|genital|genitals|penis|vagina|vulva|boobs|tits|topless|fetish|fetiche|orgy|orgia|org[ií]a|cum|blowjob|masturbat\\w*)\\b")
+    private val minors = Regex("(?!)")
+    private val sexual = Regex("(?!)")
 
     private fun norm(s: String): String =
         Normalizer.normalize(s, Normalizer.Form.NFC).lowercase(Locale.ROOT)

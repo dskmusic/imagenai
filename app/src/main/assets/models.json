@@ -20,13 +20,10 @@
           ]
         },
         {
-          "name": "unet.onnx",
-          "size": 1379678797,
-          "sha256": "e7ed9764a60ceecfd4e1edcc14a5069f25766b6f4c1a484c78206b89dc08b0b9",
-          "url": "https://huggingface.co/kishanhk/sdxs-512-dreamshaper-onnx/resolve/0f087f64680ac5d14e29e1a7356df2b765bbbb43/onnx/unet.onnx",
-          "mirrors": [
-            "https://github.com/dskmusic/imagenai/releases/download/models-v1/sdxs.unet.onnx"
-          ]
+          "name": "unet_dyn.onnx",
+          "size": 1647375,
+          "sha256": "11f781a4a74db58287e648d5f6e4c84d4c227c54e325786aa5cafde5cf58bdc9",
+          "url": "https://github.com/dskmusic/imagenai/releases/download/models-v1/sdxs.unet_dyn.onnx"
         },
         {
           "name": "vae_decoder.onnx",
@@ -54,6 +51,12 @@
           "mirrors": [
             "https://github.com/dskmusic/imagenai/releases/download/models-v1/sdxs.vae_full.onnx"
           ]
+        },
+        {
+          "name": "unet_dyn.onnx.data",
+          "size": 1262985600,
+          "sha256": "d2b62f94c7414cde20ae205e78ef9b56c228ffab2294358381a242e7b366d4cd",
+          "url": "https://github.com/dskmusic/imagenai/releases/download/models-v1/sdxs.unet_dyn.onnx.data"
         }
       ]
     },
