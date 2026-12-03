@@ -85,7 +85,8 @@ fun ArchiveScreen(vm: CreateViewModel, nav: Nav) {
     val sel = remember { mutableStateListOf<Long>() }
     var confirmDel by remember { mutableStateOf(false) }
     var viewing by remember { mutableStateOf<GenResult?>(null) }
-    var reporting by remember { mutableStateOf<GenResult?>(null) }
+    var saveDialog by remember { mutableStateOf(false) }
+    val doSave = rememberSaveAction { o -> vm.save(o, viewing) }
 
     val items by remember {
         derivedStateOf {
@@ -98,7 +99,7 @@ fun ArchiveScreen(vm: CreateViewModel, nav: Nav) {
 
     viewing?.let { r ->
         ImageViewer(
-            r, busy = false,
+            r, busy = vm.busyRes != null,
             onShare = {
                 scope.launch {
                     val md = if (ImagenAIApp.prefs.saveMeta) vm.metaOf(r).toMap() else null
@@ -106,12 +107,13 @@ fun ArchiveScreen(vm: CreateViewModel, nav: Nav) {
                     if (i != null) ctx.startActivity(i)
                 }
             },
-            onReport = { viewing = null; reporting = r },
+            onSave = { saveDialog = true },
+            onReport = null,
             onReuse = { viewing = null; vm.load(r.entry); nav.push(Screen.Create) },
             onClose = { viewing = null },
         )
     }
-    reporting?.let { r -> ReportDialog(vm, r) { reporting = null } }
+    if (saveDialog) SaveDialog(512, 512, { saveDialog = false }) { o -> saveDialog = false; doSave(o) }
 
     if (confirmDel) AlertDialog(
         onDismissRequest = { confirmDel = false },
@@ -154,7 +156,8 @@ fun ArchiveScreen(vm: CreateViewModel, nav: Nav) {
             )
         },
     ) { pad ->
-        Column(Modifier.padding(pad).fillMaxSize()) {
+        Box(Modifier.padding(pad).fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
             if (items.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(stringResource(R.string.archive_empty_body), Modifier.padding(32.dp), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -175,6 +178,18 @@ fun ArchiveScreen(vm: CreateViewModel, nav: Nav) {
                     }
                 }
             }
+        }
+        vm.busyRes?.let { r ->
+            androidx.compose.material3.Surface(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), tonalElevation = 6.dp) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(r), style = MaterialTheme.typography.labelLarge)
+                    androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        if (vm.progress > 0f) androidx.compose.material3.LinearProgressIndicator({ vm.progress }, Modifier.weight(1f)) else androidx.compose.material3.LinearProgressIndicator(Modifier.weight(1f))
+                        androidx.compose.material3.OutlinedButton({ vm.cancel() }) { Text(stringResource(R.string.cancel)) }
+                    }
+                }
+            }
+        }
         }
     }
 }
