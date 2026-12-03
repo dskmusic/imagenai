@@ -90,6 +90,7 @@ fun CreateScreen(vm: CreateViewModel, editor: EditorViewModel, nav: Nav) {
     val mm = ImagenAIApp.models
     var saveDialog by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
+    var reportDlg by remember { mutableStateOf(false) }
     val doSave = rememberSaveAction { vm.save(it) }
 
     var toastShown by remember { mutableStateOf(false) }
@@ -105,6 +106,20 @@ fun CreateScreen(vm: CreateViewModel, editor: EditorViewModel, nav: Nav) {
         text = { Text(stringResource(R.string.history_clear_body)) },
         confirmButton = { Button({ ImagenAIApp.history.clear(); confirmClear = false }) { Text(stringResource(R.string.delete)) } },
         dismissButton = { TextButton({ confirmClear = false }) { Text(stringResource(R.string.cancel)) } },
+    )
+
+    val repCur = vm.current
+    if (reportDlg && repCur != null) AlertDialog(
+        onDismissRequest = { reportDlg = false },
+        title = { Text(stringResource(R.string.report_title)) },
+        text = { Text(stringResource(R.string.report_body_dlg)) },
+        confirmButton = { Button({ reportDlg = false; vm.reportAndRemove(repCur) }) { Text(stringResource(R.string.report_remove)) } },
+        dismissButton = {
+            Row {
+                TextButton({ reportDlg = false; reportContent(ctx, vm.metaOf(repCur)) }) { Text(stringResource(R.string.report_email), maxLines = 1) }
+                TextButton({ reportDlg = false }) { Text(stringResource(R.string.cancel)) }
+            }
+        },
     )
 
     val busy = vm.busyRes != null
@@ -193,7 +208,7 @@ fun CreateScreen(vm: CreateViewModel, editor: EditorViewModel, nav: Nav) {
                         }
                         ActionBtn(Icons.Default.Save, R.string.save, !busy) { saveDialog = true }
                         ActionBtn(Icons.Default.Share, R.string.share, !busy) { vm.share { ctx.startActivity(it) } }
-                        ActionBtn(Icons.Default.Flag, R.string.report, true) { reportContent(ctx, vm.metaOf(cur)) }
+                        ActionBtn(Icons.Default.Flag, R.string.report, true) { reportDlg = true }
                     }
                 }
 

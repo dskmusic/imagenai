@@ -157,6 +157,18 @@ class CreateViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Reporte dentro de la app: se quita la imagen del historial y su texto queda bloqueado en este dispositivo. */
+    fun reportAndRemove(r: GenResult) {
+        val k = PromptFilter.key(r.entry.prompt)
+        prefs.reportedPrompts = prefs.reportedPrompts + k
+        PromptFilter.reported = prefs.reportedPrompts
+        hist.remove(r.entry)
+        val i = results.indexOf(r)
+        if (i >= 0) results.removeAt(i)
+        selected = 0
+        say(R.string.report_done)
+    }
+
     fun metaOf(r: GenResult) = GenMeta(r.entry.prompt, r.entry.seed, r.entry.model, r.entry.steps)
 
     private fun metaMap(r: GenResult): Map<String, String>? = if (prefs.saveMeta) metaOf(r).toMap() else null
