@@ -253,10 +253,6 @@ fun CreateScreen(vm: CreateViewModel, editor: EditorViewModel, nav: Nav) {
                         ActionBtn(Icons.Default.Share, R.string.share, !busy) { vm.share { ctx.startActivity(it) } }
                         ActionBtn(Icons.Default.Flag, R.string.report, true) { reportDlg = true }
                     }
-                        ActionBtn(Icons.Default.Save, R.string.save, !busy) { saveDialog = true }
-                        ActionBtn(Icons.Default.Share, R.string.share, !busy) { vm.share { ctx.startActivity(it) } }
-                        ActionBtn(Icons.Default.Flag, R.string.report, true) { reportDlg = true }
-                    }
                 }
 
                 // Historial
