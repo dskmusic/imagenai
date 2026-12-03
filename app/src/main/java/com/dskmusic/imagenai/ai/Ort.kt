@@ -82,6 +82,12 @@ object Ort {
         return OnnxTensor.createTensor(env, fb, shape)
     }
 
+    fun ints(data: IntArray, vararg shape: Long): OnnxTensor {
+        val ib = ByteBuffer.allocateDirect(data.size * 4).order(ByteOrder.nativeOrder()).asIntBuffer()
+        ib.put(data); ib.rewind()
+        return OnnxTensor.createTensor(env, ib, shape)
+    }
+
     fun longs(data: LongArray, vararg shape: Long): OnnxTensor {
         val lb = ByteBuffer.allocateDirect(data.size * 8).order(ByteOrder.nativeOrder()).asLongBuffer()
         lb.put(data); lb.rewind()

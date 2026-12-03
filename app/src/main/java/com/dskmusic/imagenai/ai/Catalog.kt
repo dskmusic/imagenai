@@ -5,11 +5,14 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 @Serializable
-data class ModelFile(val name: String, val size: Long, val sha256: String, val url: String)
+/** [mirrors]: copias alternativas (p. ej. en las Releases del repo) por si la fuente original ya no está disponible. */
+data class ModelFile(val name: String, val size: Long, val sha256: String, val url: String, val mirrors: List<String> = emptyList())
 
 /**
  * [minRamGb]: RAM total recomendada (aviso si el móvil tiene menos). [steps]: pasos de difusión que soporta (0 = no aplica).
- * [maxSide]: lado máximo que admite (0 = libre).
+ * [maxSide]: lado máximo que admite (0 = libre). Solo difusión: [kind] "euler1" (1 paso, p. ej. SDXS, SD-Turbo) o "lcm" (varios pasos);
+ * [guidance] y [condDim]: guidance embebida del LCM (entrada timestep_cond); [embedDim]: ancho del embedding de texto (768 CLIP-L, 1024 OpenCLIP-H);
+ * [padId]: id de relleno del tokenizador (49407 en SD 1.x, 0 en SD 2.x).
  */
 @Serializable
 data class ModelDef(
@@ -22,6 +25,11 @@ data class ModelDef(
     val minRamGb: Int = 0,
     val steps: Int = 0,
     val maxSide: Int = 0,
+    val kind: String = "euler1",
+    val guidance: Float = 8f,
+    val condDim: Int = 0,
+    val embedDim: Int = 768,
+    val padId: Int = 49407,
 ) {
     val totalSize: Long get() = files.sumOf { it.size }
 }

@@ -425,7 +425,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     /** Con menos de 10 GB de RAM los modelos de difusión (~1,5 GB) no se dejan cargados entre operaciones. */
     private fun releaseDiffusionIfLowRam() { if (totalRamGb() < 10f) Diffusion.release() }
 
-    private fun files(d: ModelDef) = DiffusionFiles(models.path(d, 0), models.path(d, 1), models.path(d, 2), models.path(d, 3))
+    private fun files(d: ModelDef) = models.diffusion(d)
 
     private fun runAi(label: Int, block: suspend () -> Unit) {
         if (busyRes != null) return
@@ -494,7 +494,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             else
                 Inpaint.run(w, bytes, def, models.path(def), prefs.accel, prefs.hiResInpaint) { progress = it }
             coroutineContext.ensureActive()
-            if (generative && patch != null) meta = GenMeta(p, sd, def.id, def.steps.coerceAtLeast(1), "inpaint")
+            if (generative && patch != null) meta = GenMeta(p, sd, def.id, files(def).steps, "inpaint")
             commit(patch)
             withContext(Dispatchers.Main) { resetMask() }
             if (generative) releaseDiffusionIfLowRam()
@@ -522,7 +522,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                 else Inpaint.run(canvas, mk, def, models.path(def), prefs.accel, true, prog)
             }) { progress = it }
             coroutineContext.ensureActive()
-            if (generative && patch != null) meta = GenMeta(p, sd, def.id, def.steps.coerceAtLeast(1), "outpaint")
+            if (generative && patch != null) meta = GenMeta(p, sd, def.id, files(def).steps, "outpaint")
             commit(patch)
             if (patch != null) say(R.string.extend_done, "${patch.after.width}×${patch.after.height}")
             if (generative) releaseDiffusionIfLowRam()

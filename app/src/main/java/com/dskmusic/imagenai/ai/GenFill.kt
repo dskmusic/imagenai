@@ -91,9 +91,8 @@ object GenFill {
             progress(0.1f + 0.88f * (done - 0.6f) / total)
             if (cancelled()) throw kotlinx.coroutines.CancellationException()
 
-            val zt = Diffusion.blendInput(z0, lm, seed + done)
-            val x0 = Diffusion.x0(zt, emb, f, accel)
-            val gen512 = Diffusion.decode(Diffusion.blendOutput(x0, z0, lm), f, accel)
+            val lat = Diffusion.sample(emb, seed + done, f, accel, Known(z0, lm)) { k -> progress(0.1f + 0.88f * (done - 0.6f + 0.5f * k) / total) }
+            val gen512 = Diffusion.decode(lat, f, accel)
             val gen = scaled(gen512, side, side)
             val genPx = IntArray(side * side).also { gen.getPixels(it, 0, side, 0, 0, side, side) }
             if (gen !== gen512) gen.recycle()

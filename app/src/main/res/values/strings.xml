@@ -258,4 +258,7 @@
     <string name="archive_count">%1$d images</string>
     <string name="archive_delete_title">Delete %1$d images?</string>
     <string name="archive_reuse">Use prompt and seed</string>
+    <string name="n_steps">%1$d steps</string>
+    <string name="up_to_steps">up to %1$d steps</string>
+    <string name="model_caps_multi">Higher quality, several steps: slower than the 1-step models (the more steps, the longer it takes). Needs about 8 GB of RAM. Best with short, descriptive prompts in English.</string>
 </resources>

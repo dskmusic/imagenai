@@ -96,7 +96,7 @@ class CreateViewModel(app: Application) : AndroidViewModel(app) {
         if (!prefs.seedLocked) seed = newSeed()
         prefs.lastSeed = seed
         val baseSeed = seed; val n = count
-        val f = DiffusionFiles(models.path(def, 0), models.path(def, 1), models.path(def, 2), models.path(def, 3))
+        val f = models.diffusion(def)
         val tok = ImagenAIApp.tokenizer
         val label = R.string.busy_gen
         busyRes = label; progress = 0f
@@ -114,10 +114,10 @@ class CreateViewModel(app: Application) : AndroidViewModel(app) {
                 for (i in 0 until n) {
                     if (self?.isActive == false) throw CancellationException()
                     val s = baseSeed + i
-                    val x0 = Diffusion.generateLatent(emb, s, f, prefs.accel)
+                    val x0 = Diffusion.generateLatent(emb, s, f, prefs.accel) { k -> progress = 0.06f + 0.94f * (i + 0.8f * k) / n }
                     progress = 0.06f + 0.94f * (i + 0.8f) / n
                     val bmp = Diffusion.decode(x0, f, prefs.accel)
-                    val entry = hist.add(bmp, p, s, def.id, def.steps.coerceAtLeast(1))
+                    val entry = hist.add(bmp, p, s, def.id, f.steps)
                     withContext(Dispatchers.Main) { if (i == 0) { results.clear(); selected = 0 }; results.add(GenResult(entry, bmp)) }   // la imagen anterior se queda hasta que llega la nueva
                     progress = 0.06f + 0.94f * (i + 1f) / n
                 }

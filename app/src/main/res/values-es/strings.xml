@@ -258,4 +258,7 @@
     <string name="archive_count">%1$d imágenes</string>
     <string name="archive_delete_title">¿Borrar %1$d imágenes?</string>
     <string name="archive_reuse">Usar prompt y semilla</string>
+    <string name="n_steps">%1$d pasos</string>
+    <string name="up_to_steps">hasta %1$d pasos</string>
+    <string name="model_caps_multi">Más calidad con varios pasos: es más lento que los modelos de 1 paso (cuantos más pasos, más tarda). Necesita unos 8 GB de RAM. Mejor con descripciones cortas en inglés.</string>
 </resources>
