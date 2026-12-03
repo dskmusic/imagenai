@@ -54,6 +54,9 @@ class Prefs(ctx: Context) {
     private val _seedLocked = mutableStateOf(sp.getBoolean("seedLocked", false))
     /** Semilla fija (repetir una imagen) en vez de aleatoria. */
     var seedLocked: Boolean get() = _seedLocked.value; set(v) { _seedLocked.value = v; sp.edit().putBoolean("seedLocked", v).apply() }
+    private val _genSteps = mutableIntStateOf(sp.getInt("genSteps", 4))
+    /** Pasos de difusión elegidos para los modelos de varios pasos (LCM); los de 1 paso lo ignoran. */
+    var genSteps: Int get() = _genSteps.intValue; set(v) { _genSteps.intValue = v; sp.edit().putInt("genSteps", v).apply() }
     private val _genCount = mutableIntStateOf(sp.getInt("genCount", 1))
     var genCount: Int get() = _genCount.intValue; set(v) { _genCount.intValue = v; sp.edit().putInt("genCount", v).apply() }
     /** Último prompt y semilla (sobreviven a que Android mate el proceso). */

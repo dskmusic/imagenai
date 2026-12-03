@@ -60,7 +60,7 @@ class ClipTokenizer(ctx: Context) {
     }
 
     /** 77 ids para [text] (truncado a 77 con EOS al final). */
-    fun encode(text: String): IntArray {
+    fun encode(text: String, padId: Int = 49407): IntArray {
         var t = Normalizer.normalize(text, Normalizer.Form.NFC)
             .replace("<|startoftext|>", " ", ignoreCase = true).replace("<|endoftext|>", " ", ignoreCase = true)
         t = ws.replace(t, " ").trim().lowercase(Locale.ROOT)
@@ -71,9 +71,10 @@ class ClipTokenizer(ctx: Context) {
             for (b in m.value.toByteArray(Charsets.UTF_8)) mapped.append(byteToChar[b.toInt() and 255]!!)
             for (p in bpe(mapped.toString())) vocab[p]?.let { ids += it }
         }
-        val out = IntArray(77) { 49407 }
+        val out = IntArray(77) { padId }
         val n = minOf(ids.size, 76)
         for (i in 0 until n) out[i] = ids[i]
-        return out   // out[n] ya es 49407 (EOS); el resto es relleno 49407
+        out[n] = 49407   // EOS; el resto es relleno ([padId]: 49407 en SD 1.x, 0 en SD 2.x)
+        return out
     }
 }

@@ -214,6 +214,12 @@ fun CreateScreen(vm: CreateViewModel, editor: EditorViewModel, nav: Nav) {
                     FilterChip(vm.seedLocked, { vm.seedLocked = !vm.seedLocked }, { Text(stringResource(R.string.seed_fixed), maxLines = 1) })
                     (1..4).forEach { n -> FilterChip(vm.count == n, { vm.setCountValue(n) }, { Text(stringResource(R.string.n_images, n), maxLines = 1) }, enabled = !busy) }
                 }
+                // Modelos de varios pasos (LCM): más pasos = más calidad y más tiempo.
+                val steps = mm.selected(Catalog.GEN)?.takeIf { it.kind == "lcm" }?.steps ?: 0
+                if (steps > 1) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                    val cur = ImagenAIApp.prefs.genSteps.coerceIn(2, steps)
+                    (2..steps).forEach { n -> FilterChip(cur == n, { ImagenAIApp.prefs.genSteps = n }, { Text(stringResource(R.string.n_steps, n), maxLines = 1) }, enabled = !busy) }
+                }
                 Text(stringResource(R.string.seed_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
                 // Resultado
@@ -349,8 +355,8 @@ private fun ModelInfo(ready: Boolean, nav: Nav) {
     val def = mm.selected(Catalog.GEN) ?: return
     Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("${def.name} · 512×512 · ${stringResource(R.string.one_step)}", style = MaterialTheme.typography.labelLarge)
-            Text(stringResource(R.string.model_caps), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("${def.name} · 512×512 · ${if (def.kind == "lcm") stringResource(R.string.up_to_steps, def.steps) else stringResource(R.string.one_step)}", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(if (def.kind == "lcm") R.string.model_caps_multi else R.string.model_caps), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (!ready) TextButton({ nav.push(Screen.Models) }) { Text(stringResource(R.string.model_not_downloaded_go), maxLines = 1) }
         }
     }

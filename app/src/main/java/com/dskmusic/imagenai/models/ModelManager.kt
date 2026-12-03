@@ -50,6 +50,13 @@ class ModelManager(private val ctx: Context, val defs: List<ModelDef>, private v
 
     fun file(def: ModelDef, index: Int = 0) = File(dir, "${def.id}/${def.files[index].name}")
     fun path(def: ModelDef, index: Int = 0): String = file(def, index).absolutePath
+
+    /** Piezas de difusión del modelo (texto, UNet, decodificador, codificador) con sus parámetros; [steps] se limita a lo que admite. */
+    fun diffusion(def: ModelDef, steps: Int = prefs.genSteps): com.dskmusic.imagenai.ai.DiffusionFiles =
+        com.dskmusic.imagenai.ai.DiffusionFiles(
+            path(def, 0), path(def, 1), path(def, 2), path(def, 3),
+            def.kind, if (def.kind == "lcm") steps.coerceIn(2, def.steps.coerceAtLeast(2)) else 1, def.guidance, def.condDim, def.embedDim, def.padId,
+        )
     fun state(id: String): ModelState = states[id] ?: ModelState()
     fun isReady(id: String) = state(id).status == Status.READY
 
@@ -128,42 +135,54 @@ class ModelManager(private val ctx: Context, val defs: List<ModelDef>, private v
             if (target.isFile && target.length() == mf.size) { done += mf.size; return@forEachIndexed }
             val part = File(target.path + ".part")
             if (part.length() > mf.size) part.delete()
-            var have = part.length()
-            val c = URL(mf.url).openConnection() as HttpURLConnection
-            try {
-                c.connectTimeout = 15000; c.readTimeout = 30000
-                c.setRequestProperty("User-Agent", "ImagenAI")
-                if (have > 0) c.setRequestProperty("Range", "bytes=$have-")
-                val code = c.responseCode
-                val append = when (code) {
-                    206 -> true
-                    200 -> { have = 0; false }          // el servidor ignoró Range: se empieza de cero
-                    416 -> { part.delete(); throw IOException("range") }
-                    else -> throw IOException("HTTP $code")
-                }
-                var lastTick = 0L
-                c.inputStream.use { inp ->
-                    java.io.FileOutputStream(part, append).use { out ->
-                        val buf = ByteArray(64 * 1024)
-                        var got = have
-                        while (true) {
-                            val n = inp.read(buf)
-                            if (n < 0) break
-                            out.write(buf, 0, n)
-                            got += n
-                            val now = System.nanoTime()
-                            if (now - lastTick > 100_000_000L) {
-                                lastTick = now
-                                                coroutineContext.ensureActive()
-                                states[def.id] = ModelState(Status.DOWNLOADING, ((done + got).toFloat() / total).coerceIn(0f, 0.99f))
+            // Fuente original primero y, si falla (o el archivo no coincide con su SHA-256), las copias del repo.
+            suspend fun attempt(url: String) {
+                var have = part.length()
+                val c = URL(url).openConnection() as HttpURLConnection
+                try {
+                    c.connectTimeout = 15000; c.readTimeout = 30000
+                    c.setRequestProperty("User-Agent", "ImagenAI")
+                    if (have > 0) c.setRequestProperty("Range", "bytes=$have-")
+                    val code = c.responseCode
+                    val append = when (code) {
+                        206 -> true
+                        200 -> { have = 0; false }          // el servidor ignoró Range: se empieza de cero
+                        416 -> { part.delete(); throw IOException("range") }
+                        else -> throw IOException("HTTP $code")
+                    }
+                    var lastTick = 0L
+                    c.inputStream.use { inp ->
+                        java.io.FileOutputStream(part, append).use { out ->
+                            val buf = ByteArray(64 * 1024)
+                            var got = have
+                            while (true) {
+                                val n = inp.read(buf)
+                                if (n < 0) break
+                                out.write(buf, 0, n)
+                                got += n
+                                val now = System.nanoTime()
+                                if (now - lastTick > 100_000_000L) {
+                                    lastTick = now
+                                                    coroutineContext.ensureActive()
+                                    states[def.id] = ModelState(Status.DOWNLOADING, ((done + got).toFloat() / total).coerceIn(0f, 0.99f))
+                                }
                             }
                         }
                     }
+                } finally { c.disconnect() }
+                coroutineContext.ensureActive()
+                if (part.length() != mf.size || sha256(part) != mf.sha256) { part.delete(); throw CorruptException() }
+                if (!part.renameTo(target)) throw IOException("rename")
+            }
+            var lastErr: IOException? = null
+            for ((k, url) in (listOf(mf.url) + mf.mirrors).withIndex()) {
+                try { attempt(url); lastErr = null; break } catch (e: SpaceException) { throw e } catch (e: IOException) {
+                    lastErr = e
+                    android.util.Log.w("ImagenAI", "download failed from source ${k + 1}: ${e.javaClass.simpleName} ${e.message}")
+                    if (e is CorruptException) part.delete()
                 }
-            } finally { c.disconnect() }
-            coroutineContext.ensureActive()
-            if (part.length() != mf.size || sha256(part) != mf.sha256) { part.delete(); throw CorruptException() }
-            if (!part.renameTo(target)) throw IOException("rename")
+            }
+            lastErr?.let { throw it }
             done += mf.size
         }
     }
