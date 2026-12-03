@@ -84,7 +84,7 @@ fun HomeScreen(vm: EditorViewModel, nav: Nav) {
     // Los botones flotantes van después (encima) del contenido con scroll.
     Box(Modifier.fillMaxSize().systemBarsPadding()) {
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 48.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, top = 48.dp, bottom = 64.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
         ) {
             AppLogo(88.dp)
@@ -100,8 +100,8 @@ fun HomeScreen(vm: EditorViewModel, nav: Nav) {
                 }
                 HomeCard(Icons.Default.CloudDownload, R.string.ai_models, R.string.home_models_hint) { nav.push(Screen.Models) }
             }
-            Box(Modifier.padding(top = 16.dp)) { AttributionFooter() }
         }
+        Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp)) { AttributionFooter() }
         Row(Modifier.align(Alignment.TopEnd)) {
             IconButton({ nav.push(Screen.Help) }) { Icon(Icons.AutoMirrored.Filled.HelpOutline, stringResource(R.string.help)) }
             IconButton({ nav.push(Screen.Settings) }) { Icon(Icons.Default.Settings, stringResource(R.string.settings)) }
