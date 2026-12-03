@@ -234,6 +234,10 @@
     <string name="exit_title">Leave ImagenAI?</string>
     <string name="exit_body">Press Leave to close the app.</string>
     <string name="exit_btn">Leave</string>
+    <string name="enhance_prompt">Enhance prompt</string>
+    <string name="enhance_prompt_hint">Adds "highly detailed, sharp focus…" to your text for the model (your saved prompt is unchanged). Better detail, no extra time.</string>
+    <string name="full_decoder">Full decoder</string>
+    <string name="full_decoder_hint">Sharper fine detail than the fast decoder, a bit slower and uses more memory. Turn off if generation fails or the app closes.</string>
     <string name="content_filter">Content filter</string>
     <string name="content_filter_hint">Blocks sexual prompts. When off, you are responsible for what you generate and where you share it. Sexual content involving minors is always blocked.</string>
     <string name="blocked_title">Prompt blocked</string>

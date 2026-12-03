@@ -39,6 +39,8 @@ class GenResult(val entry: GenEntry, val bmp: Bitmap)
  * Texto → imagen (SDXS, 1 paso, 512×512, sin guidance). Las imágenes de una tanda se generan seguidas con semillas
  * seed, seed+1, … y cada entrada guarda su semilla exacta: repetirla con esa semilla da la misma imagen.
  */
+private const val QUALITY = ", highly detailed, sharp focus, professional photography, intricate details, 8k"
+
 class CreateViewModel(app: Application) : AndroidViewModel(app) {
     private val models get() = ImagenAIApp.models
     private val prefs get() = ImagenAIApp.prefs
@@ -108,7 +110,7 @@ class CreateViewModel(app: Application) : AndroidViewModel(app) {
             val ticker = launch { while (true) { BusyService.update(ctx, label, progress); kotlinx.coroutines.delay(700) } }
             try {
                 progress = 0.02f
-                val emb = Diffusion.embedCached(tok, p, f, prefs.accel)
+                val emb = Diffusion.embedCached(tok, if (prefs.enhancePrompt) p + QUALITY else p, f, prefs.accel)
                 progress = 0.06f
                 Diffusion.prepareUnet(f, prefs.accel)
                 for (i in 0 until n) {

@@ -57,6 +57,12 @@ class Prefs(ctx: Context) {
     private val _genSteps = mutableIntStateOf(sp.getInt("genSteps", 4))
     /** Pasos de difusión elegidos para los modelos de varios pasos (LCM); los de 1 paso lo ignoran. */
     var genSteps: Int get() = _genSteps.intValue; set(v) { _genSteps.intValue = v; sp.edit().putInt("genSteps", v).apply() }
+    private val _enhance = mutableStateOf(sp.getBoolean("enhancePrompt", true))
+    /** Añade al prompt una coletilla de calidad (solo para el modelo; el historial guarda el texto original). */
+    var enhancePrompt: Boolean get() = _enhance.value; set(v) { _enhance.value = v; sp.edit().putBoolean("enhancePrompt", v).apply() }
+    private val _fullDec = mutableStateOf(sp.getBoolean("fullDecoder", true))
+    /** VAE completo de Stable Diffusion en vez de TAESD: más detalle, algo más lento y más memoria. */
+    var fullDecoder: Boolean get() = _fullDec.value; set(v) { _fullDec.value = v; sp.edit().putBoolean("fullDecoder", v).apply() }
     private val _genCount = mutableIntStateOf(sp.getInt("genCount", 1))
     var genCount: Int get() = _genCount.intValue; set(v) { _genCount.intValue = v; sp.edit().putInt("genCount", v).apply() }
     /** Último prompt y semilla (sobreviven a que Android mate el proceso). */

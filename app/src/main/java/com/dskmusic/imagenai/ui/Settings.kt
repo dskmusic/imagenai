@@ -79,6 +79,8 @@ fun SettingsScreen(nav: Nav) {
             SwitchRow(R.string.hires_inpaint, R.string.hires_inpaint_hint, p.hiResInpaint) { p.hiResInpaint = it }
             SwitchRow(R.string.accel, R.string.accel_hint, p.accel) { p.accel = it }
             SwitchRow(R.string.save_meta, R.string.save_meta_hint, p.saveMeta) { p.saveMeta = it }
+            SwitchRow(R.string.enhance_prompt, R.string.enhance_prompt_hint, p.enhancePrompt) { p.enhancePrompt = it }
+            SwitchRow(R.string.full_decoder, R.string.full_decoder_hint, p.fullDecoder) { p.fullDecoder = it }
             SwitchRow(R.string.content_filter, R.string.content_filter_hint, p.contentFilter) { p.contentFilter = it; com.dskmusic.imagenai.ai.PromptFilter.enabled = it }
             var confirmHist by remember { mutableStateOf(false) }
             OutlinedButton({ confirmHist = true }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.history_clear)) }
