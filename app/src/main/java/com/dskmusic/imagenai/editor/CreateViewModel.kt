@@ -175,8 +175,9 @@ class CreateViewModel(app: Application) : AndroidViewModel(app) {
     private fun metaMap(r: GenResult): Map<String, String>? = if (prefs.saveMeta) metaOf(r).toMap() else null
 
     // ---- guardar / compartir ----
-    fun save(o: SaveOptions) {
-        val r = current ?: return
+    /** Guarda [r0] (por defecto la imagen elegida; el archivo de generaciones pasa la suya). */
+    fun save(o: SaveOptions, r0: GenResult? = current) {
+        val r = r0 ?: return
         if (busyRes != null) return
         val md = metaMap(r); val w = r.bmp
         fun done(name: String?, bw: Int, bh: Int) {

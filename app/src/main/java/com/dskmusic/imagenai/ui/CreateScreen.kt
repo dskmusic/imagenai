@@ -159,7 +159,7 @@ fun CreateScreen(vm: CreateViewModel, editor: EditorViewModel, nav: Nav) {
     val repCur = vm.current
     if (viewer) {
         if (repCur == null) viewer = false
-        else ImageViewer(repCur, busy = vm.busyRes != null, onShare = { vm.share { ctx.startActivity(it) } }, onReport = { viewer = false; reportDlg = true }, onReuse = null, onClose = { viewer = false })
+        else ImageViewer(repCur, busy = vm.busyRes != null, onShare = { vm.share { ctx.startActivity(it) } }, onSave = { saveDialog = true }, onReport = { viewer = false; reportDlg = true }, onReuse = null, onClose = { viewer = false })
     }
     if (reportDlg && repCur != null) ReportDialog(vm, repCur) { reportDlg = false }
 
@@ -290,7 +290,7 @@ private fun ActionBtn(icon: androidx.compose.ui.graphics.vector.ImageVector, lab
 
 /** Imagen a pantalla completa: pellizco = zoom, doble toque = ampliar/ajustar; prompt, semilla, compartir y cerrar abajo. */
 @Composable
-internal fun ImageViewer(r: com.dskmusic.imagenai.editor.GenResult, busy: Boolean, onShare: () -> Unit, onReport: (() -> Unit)?, onReuse: (() -> Unit)?, onClose: () -> Unit) {
+internal fun ImageViewer(r: com.dskmusic.imagenai.editor.GenResult, busy: Boolean, onShare: () -> Unit, onSave: () -> Unit, onReport: (() -> Unit)?, onReuse: (() -> Unit)?, onClose: () -> Unit) {
     Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         var scale by remember { mutableFloatStateOf(1f) }
         var off by remember { mutableStateOf(Offset.Zero) }
@@ -321,10 +321,11 @@ internal fun ImageViewer(r: com.dskmusic.imagenai.editor.GenResult, busy: Boolea
                 Text(r.entry.prompt, color = Color.White, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 Text("${stringResource(R.string.seed)}: ${r.entry.seed} · ${stringResource(R.string.ai_generated)}", color = Color(0xCCFFFFFF), style = MaterialTheme.typography.labelMedium)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    FilledTonalIconButton(onSave, enabled = !busy) { Icon(Icons.Default.Save, stringResource(R.string.save)) }
                     FilledTonalIconButton(onShare, enabled = !busy) { Icon(Icons.Default.Share, stringResource(R.string.share)) }
                     if (onReuse != null) FilledTonalIconButton(onReuse) { Icon(Icons.Default.AutoAwesome, stringResource(R.string.archive_reuse)) }
                     if (onReport != null) FilledTonalIconButton(onReport) { Icon(Icons.Default.Flag, stringResource(R.string.report)) }
-                    Text(stringResource(R.string.image_zoom_hint), Modifier.weight(1f), color = Color(0xCCFFFFFF), style = MaterialTheme.typography.labelSmall)
+                    Spacer(Modifier.weight(1f))
                     Button(onClose) { Icon(Icons.Default.Close, null, Modifier.size(18.dp)); Text(stringResource(R.string.close), Modifier.padding(start = 4.dp), maxLines = 1) }
                 }
             }
