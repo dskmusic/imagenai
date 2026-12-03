@@ -73,8 +73,10 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     var work by mutableStateOf<Bitmap?>(null); private set
     var original: Bitmap? = null; private set
     /** Dónde queda la imagen original dentro del lienzo actual (cambia al ampliar el lienzo). */
-    var origX = 0; private set
-    var origY = 0; private set
+    var origX = 0f; private set
+    var origY = 0f; private set
+    /** Escala de la imagen original en el lienzo actual (<1 si al ampliar hubo que reducir la imagen). */
+    var origScale = 1f; private set
     var rev by mutableIntStateOf(0); private set          // el contenido de [work] cambió
     val history = History()
     var loading by mutableStateOf(false); private set
@@ -304,12 +306,15 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ---- abrir / cerrar ----
-    fun open(uri: Uri) {
+    fun open(uri: Uri, restoreMask: ByteArray? = null) {
         loading = true
         viewModelScope.launch {
             try {
                 val bmp = withContext(Dispatchers.IO) { ImageIO.decode(ctx, uri) }
                 setImage(bmp, null)
+                // Tras morir el proceso: la selección guardada vuelve si las dimensiones coinciden.
+                val m = mask
+                if (restoreMask != null && m != null && restoreMask.size == m.width * m.height) { MaskOps.writeTo(m, restoreMask); maskRev++ }
             } catch (e: OutOfMemoryError) {
                 say(R.string.err_memory)
             } catch (e: Throwable) {
@@ -331,7 +336,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         original?.recycle()
         original = bmp.copy(Bitmap.Config.ARGB_8888, false)
         work = bmp
-        origX = 0; origY = 0; ext = Extend(0, 0, 0, 0); meta = m
+        origX = 0f; origY = 0f; origScale = 1f; ext = Extend(0, 0, 0, 0); meta = m
         mask = MaskOps.newMask(bmp.width, bmp.height); revMask = MaskOps.newMask(bmp.width, bmp.height)
         history.clear(); maskHist.clear(); sam.invalidate(); samPoints.clear(); samBase = null
         mode = Mode.FILL; tool = Tool.BRUSH; comparing = false; toolsHinted = false
@@ -371,7 +376,8 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         if (onMask && maskHist.canUndo && m != null) { maskHist.undo(m); maskRev++; samDone(); return }
         val w = work ?: return
         val canvasPatch = history.lastIsCanvas(undo = true)
-        setWork(history.undo(w)); if (canvasPatch != null) { origX -= canvasPatch.ox; origY -= canvasPatch.oy }
+        setWork(history.undo(w))
+        if (canvasPatch != null) { origX = (origX - canvasPatch.ox) / canvasPatch.scale; origY = (origY - canvasPatch.oy) / canvasPatch.scale; origScale /= canvasPatch.scale }
         afterEdit()
     }
 
@@ -381,7 +387,8 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         if (onMask && maskHist.canRedo && m != null) { maskHist.redo(m); maskRev++; samDone(); return }
         val w = work ?: return
         val canvasPatch = history.lastIsCanvas(undo = false)
-        setWork(history.redo(w)); if (canvasPatch != null) { origX += canvasPatch.ox; origY += canvasPatch.oy }
+        setWork(history.redo(w))
+        if (canvasPatch != null) { origX = origX * canvasPatch.scale + canvasPatch.ox; origY = origY * canvasPatch.scale + canvasPatch.oy; origScale *= canvasPatch.scale }
         afterEdit()
     }
     private fun afterEdit() { rev++; sam.invalidate(); samPoints.clear(); samBase = null }
@@ -415,6 +422,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     private fun runAi(label: Int, block: suspend () -> Unit) {
         if (busyRes != null) return
         busyRes = label; progress = 0f
+        Ort.pin()
         BusyService.start(ctx, label)
         val j = viewModelScope.launch(Dispatchers.Default, CoroutineStart.LAZY) {
             val self = coroutineContext[Job]
@@ -431,6 +439,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                 if (isActive) say(R.string.err_ai)
             } finally {
                 ticker.cancel()
+                Ort.unpin()
                 withContext(NonCancellable + Dispatchers.Main) {
                     if (job === self) {
                         busyRes = null; BusyService.stop(ctx)
@@ -448,7 +457,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         val w = work
         if (p != null && w != null) {
             val res = history.apply(w, p)
-            if (p.canvas) { origX += p.ox; origY += p.oy; ext = Extend(0, 0, 0, 0) }
+            if (p.canvas) { origX = origX * p.scale + p.ox; origY = origY * p.scale + p.oy; origScale *= p.scale; ext = Extend(0, 0, 0, 0) }
             setWork(res); rev++; sam.invalidate(); samPoints.clear(); samBase = null
         }
     }
@@ -490,7 +499,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     fun extend() {
         val w = work ?: return
         if (busyRes != null) return
-        val e = Outpaint.clamp(w.width, w.height, ext)
+        val e = ext
         if (e.none) { say(R.string.err_no_extend); return }
         val generative = prompt.isNotBlank()
         if (generative && PromptFilter.blocked(prompt)) { say(R.string.err_prompt_blocked); return }
@@ -506,6 +515,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             coroutineContext.ensureActive()
             if (generative && patch != null) meta = GenMeta(p, sd, def.id, def.steps.coerceAtLeast(1), "outpaint")
             commit(patch)
+            if (patch != null) say(R.string.extend_done, "${patch.after.width}×${patch.after.height}")
             if (generative) releaseDiffusionIfLowRam()
         }
     }

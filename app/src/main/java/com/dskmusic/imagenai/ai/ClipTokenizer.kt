@@ -35,7 +35,7 @@ class ClipTokenizer(ctx: Context) {
     }
 
     private val pat = Regex("'s|'t|'re|'ve|'m|'ll|'d|\\p{L}+|\\p{N}|[^\\s\\p{L}\\p{N}]+", RegexOption.IGNORE_CASE)
-    private val ws = Regex("(?U)\\s+")
+    private val ws = Regex("\\s+")
 
     private fun bpe(token: String): List<String> {
         cache[token]?.let { return it }

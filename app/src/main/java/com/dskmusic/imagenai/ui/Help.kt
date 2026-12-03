@@ -32,16 +32,18 @@ import com.dskmusic.imagenai.R
 import com.dskmusic.imagenai.Screen
 
 private val topics = listOf(
+    R.string.help_create_t to R.string.help_create_b,
+    R.string.help_seed_t to R.string.help_seed_b,
     R.string.help_open_t to R.string.help_open_b,
-    R.string.help_view_t to R.string.help_view_b,
-    R.string.help_remove_t to R.string.help_remove_b,
+    R.string.help_fill_t to R.string.help_fill_b,
     R.string.help_tap_t to R.string.help_tap_b,
-    R.string.help_auto_t to R.string.help_auto_b,
     R.string.help_revert_t to R.string.help_revert_b,
-    R.string.help_bg_t to R.string.help_bg_b,
+    R.string.help_extend_t to R.string.help_extend_b,
+    R.string.help_view_t to R.string.help_view_b,
     R.string.help_models_t to R.string.help_models_b,
     R.string.help_save_t to R.string.help_save_b,
     R.string.help_tips_t to R.string.help_tips_b,
+    R.string.help_ai_t to R.string.help_ai_b,
     R.string.help_privacy_t to R.string.help_privacy_b,
 )
 

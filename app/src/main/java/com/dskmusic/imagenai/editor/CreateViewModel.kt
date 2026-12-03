@@ -1,0 +1,221 @@
+package com.dskmusic.imagenai.editor
+
+import android.app.ActivityManager
+import android.app.Application
+import android.graphics.Bitmap
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.dskmusic.imagenai.BusyService
+import com.dskmusic.imagenai.ImagenAIApp
+import com.dskmusic.imagenai.R
+import com.dskmusic.imagenai.ai.Catalog
+import com.dskmusic.imagenai.ai.Diffusion
+import com.dskmusic.imagenai.ai.DiffusionFiles
+import com.dskmusic.imagenai.ai.ModelDef
+import com.dskmusic.imagenai.ai.Ort
+import com.dskmusic.imagenai.ai.PromptFilter
+import com.dskmusic.imagenai.ai.Upscale
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.coroutineContext
+
+/** Una imagen generada de la tanda actual (y su entrada en el historial). */
+class GenResult(val entry: GenEntry, val bmp: Bitmap)
+
+/**
+ * Texto → imagen (SDXS, 1 paso, 512×512, sin guidance). Las imágenes de una tanda se generan seguidas con semillas
+ * seed, seed+1, … y cada entrada guarda su semilla exacta: repetirla con esa semilla da la misma imagen.
+ */
+class CreateViewModel(app: Application) : AndroidViewModel(app) {
+    private val models get() = ImagenAIApp.models
+    private val prefs get() = ImagenAIApp.prefs
+    private val hist get() = ImagenAIApp.history
+    private val ctx get() = getApplication<Application>()
+
+    var prompt by mutableStateOf(prefs.lastPrompt)
+    var seed by mutableLongStateOf(prefs.lastSeed)
+    var seedLocked: Boolean get() = prefs.seedLocked; set(v) { prefs.seedLocked = v }
+    var count by mutableIntStateOf(prefs.genCount.coerceIn(1, 4))
+    fun setCountValue(n: Int) { count = n.coerceIn(1, 4); prefs.genCount = count }
+
+    val results = mutableStateListOf<GenResult>()
+    var selected by mutableIntStateOf(0)
+
+    var msg by mutableStateOf<Msg?>(null); private set
+    var needGroup by mutableStateOf<String?>(null)
+    var busyRes by mutableStateOf<Int?>(null); private set
+    var progress by mutableFloatStateOf(0f); private set
+    private var job: Job? = null
+    private fun say(res: Int, arg: String? = null) { msg = Msg(res, arg) }
+
+    private fun newSeed(): Long = (System.nanoTime() xor System.currentTimeMillis()).and(0xFFFFFFFFL)
+    fun randomizeSeed() { seed = newSeed(); prefs.lastSeed = seed }
+
+    val current: GenResult? get() = results.getOrNull(selected)
+
+    private fun totalRamGb(): Float {
+        val mi = ActivityManager.MemoryInfo()
+        ctx.getSystemService(ActivityManager::class.java).getMemoryInfo(mi)
+        return mi.totalMem / (1024f * 1024f * 1024f)
+    }
+
+    // ---- acción pendiente por falta de modelo (como en el editor) ----
+    private var pendingRetry: (() -> Unit)? = null
+    fun resumePending() { val r = pendingRetry; pendingRetry = null; r?.invoke() }
+    fun cancelPending() { pendingRetry = null }
+
+    fun cancel() { Ort.cancelActive(); job?.cancel() }
+
+    /** Genera [count] imágenes. Con semilla no fija se elige una nueva; con semilla fija se repite exactamente. */
+    fun generate() {
+        if (busyRes != null) return
+        val p = prompt.trim()
+        if (p.isEmpty()) { say(R.string.err_no_prompt); return }
+        if (PromptFilter.blocked(p)) { say(R.string.err_prompt_blocked); return }
+        val def: ModelDef = models.selected(Catalog.GEN)?.takeIf { models.isReady(it.id) } ?: run {
+            pendingRetry = { generate() }; needGroup = Catalog.GEN; return
+        }
+        if (def.minRamGb > 0 && totalRamGb() < def.minRamGb * 0.75f) say(R.string.hint_low_ram, def.minRamGb.toString())
+        prefs.lastPrompt = prompt
+        if (!prefs.seedLocked) seed = newSeed()
+        prefs.lastSeed = seed
+        val baseSeed = seed; val n = count
+        val f = DiffusionFiles(models.path(def, 0), models.path(def, 1), models.path(def, 2), models.path(def, 3))
+        val tok = ImagenAIApp.tokenizer
+        val label = R.string.busy_gen
+        busyRes = label; progress = 0f
+        Ort.pin()
+        BusyService.start(ctx, label)
+        val j = viewModelScope.launch(Dispatchers.Default, CoroutineStart.LAZY) {
+            val self = coroutineContext[Job]
+            var ok = false
+            val ticker = launch { while (true) { BusyService.update(ctx, label, progress); kotlinx.coroutines.delay(700) } }
+            try {
+                progress = 0.02f
+                val emb = Diffusion.embedCached(tok, p, f, prefs.accel)
+                progress = 0.06f
+                Diffusion.prepareUnet(f, prefs.accel)
+                val first = results.size
+                withContext(Dispatchers.Main) { results.clear(); selected = 0 }
+                for (i in 0 until n) {
+                    if (self?.isActive == false) throw CancellationException()
+                    val s = baseSeed + i
+                    val x0 = Diffusion.generateLatent(emb, s, f, prefs.accel)
+                    progress = 0.06f + 0.94f * (i + 0.8f) / n
+                    val bmp = Diffusion.decode(x0, f, prefs.accel)
+                    val entry = hist.add(bmp, p, s, def.id, def.steps.coerceAtLeast(1))
+                    withContext(Dispatchers.Main) { results.add(GenResult(entry, bmp)) }
+                    progress = 0.06f + 0.94f * (i + 1f) / n
+                }
+                ok = true
+                if (totalRamGb() < 10f) Diffusion.release()
+            } catch (e: CancellationException) {
+                // cancelado: las imágenes ya hechas se conservan
+            } catch (e: OutOfMemoryError) {
+                Ort.releaseAll(); say(R.string.err_memory)
+            } catch (e: Throwable) {
+                android.util.Log.e("ImagenAI", "generate failed", e)
+                if (isActive) say(R.string.err_ai)
+            } finally {
+                ticker.cancel()
+                Ort.unpin()
+                withContext(NonCancellable + Dispatchers.Main) {
+                    if (job === self) {
+                        busyRes = null; BusyService.stop(ctx)
+                        if (ok && prefs.notifyDone && !ImagenAIApp.visible) BusyService.done(ctx, label)
+                    }
+                }
+            }
+        }
+        job = j
+        j.start()
+    }
+
+    /** Otra semilla distinta con el mismo prompt. */
+    fun regenerate() { if (busyRes != null) return; seedLocked = false; generate() }
+
+    /** Carga una entrada del historial: muestra su imagen y deja prompt y semilla listos para repetirla (semilla fija). */
+    fun load(e: GenEntry) {
+        if (busyRes != null) return
+        viewModelScope.launch {
+            val b = withContext(Dispatchers.IO) { hist.load(e) } ?: run { say(R.string.err_decode); return@launch }
+            prompt = e.prompt; seed = e.seed; seedLocked = true; prefs.lastPrompt = e.prompt; prefs.lastSeed = e.seed
+            results.clear(); results.add(GenResult(e, b)); selected = 0
+        }
+    }
+
+    fun metaOf(r: GenResult) = GenMeta(r.entry.prompt, r.entry.seed, r.entry.model, r.entry.steps)
+
+    private fun metaMap(r: GenResult): Map<String, String>? = if (prefs.saveMeta) metaOf(r).toMap() else null
+
+    // ---- guardar / compartir ----
+    fun save(o: SaveOptions) {
+        val r = current ?: return
+        if (busyRes != null) return
+        val md = metaMap(r); val w = r.bmp
+        fun done(name: String?, bw: Int, bh: Int) {
+            if (name != null) say(R.string.saved_ok, "$name · ${bw}×${bh}") else say(R.string.err_save)
+            android.widget.Toast.makeText(ctx, if (name != null) ctx.getString(R.string.saved_ok, "$name · ${bw}×${bh}") else ctx.getString(R.string.err_save), android.widget.Toast.LENGTH_LONG).show()
+        }
+        if (o.scale <= 1) {
+            viewModelScope.launch {
+                val n = withContext(Dispatchers.IO) { ImageIO.save(ctx, w, o.format, o.quality, o.name, md) }
+                done(n, w.width, w.height)
+            }
+            return
+        }
+        val label = R.string.busy_upscale
+        busyRes = label; progress = 0f
+        Ort.pin()
+        BusyService.start(ctx, label)
+        val j = viewModelScope.launch(Dispatchers.Default, CoroutineStart.LAZY) {
+            val self = coroutineContext[Job]
+            val ticker = launch { while (true) { BusyService.update(ctx, label, progress); kotlinx.coroutines.delay(700) } }
+            try {
+                val big = Upscale.run(ctx, w, o.scale, { progress = it }, { self?.isActive == false })
+                try {
+                    val n = ImageIO.save(ctx, big, o.format, o.quality, o.name, md)
+                    withContext(Dispatchers.Main) { done(n, big.width, big.height) }
+                } finally { big.recycle() }
+            } catch (e: CancellationException) {
+            } catch (e: OutOfMemoryError) { say(R.string.err_memory)
+            } catch (e: Throwable) { android.util.Log.e("ImagenAI", "upscale failed", e); if (isActive) say(R.string.err_ai)
+            } finally {
+                ticker.cancel(); Ort.unpin()
+                withContext(NonCancellable + Dispatchers.Main) { if (job === self) { busyRes = null; BusyService.stop(ctx) } }
+            }
+        }
+        job = j
+        j.start()
+    }
+
+    fun share(onIntent: (android.content.Intent) -> Unit) {
+        val r = current ?: return
+        val md = metaMap(r)
+        viewModelScope.launch {
+            val i = withContext(Dispatchers.IO) { ImageIO.shareIntent(ctx, r.bmp, prefs.exportFormat, prefs.exportQuality, md) }
+            if (i != null) onIntent(i) else say(R.string.err_save)
+        }
+    }
+
+    /** Copia mutable de la imagen elegida para abrirla en el editor. */
+    fun baseForEditor(): Pair<Bitmap, GenMeta>? {
+        val r = current ?: return null
+        return r.bmp.copy(Bitmap.Config.ARGB_8888, true) to metaOf(r)
+    }
+
+    override fun onCleared() { cancel(); results.clear() }
+}

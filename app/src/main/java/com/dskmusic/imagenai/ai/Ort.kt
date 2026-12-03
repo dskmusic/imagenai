@@ -24,6 +24,12 @@ object Ort {
     /** Hay una inferencia en curso: cerrar la sesión ahora cuelga/crashea el código nativo. */
     val busy get() = running.get() > 0
 
+    private val pins = java.util.concurrent.atomic.AtomicInteger()
+    /** Una tarea de IA completa (varias etapas) está en marcha: aunque ahora no haya un `run`, no se liberan sesiones desde fuera. */
+    val pinned get() = pins.get() > 0
+    fun pin() { pins.incrementAndGet() }
+    fun unpin() { pins.updateAndGet { (it - 1).coerceAtLeast(0) } }
+
     private fun open(path: String, accel: Boolean): OrtSession {
         val threads = Runtime.getRuntime().availableProcessors().coerceIn(2, 6)
         fun options(xnn: Boolean) = OrtSession.SessionOptions().also { o ->
@@ -59,7 +65,7 @@ object Ort {
     }
     fun releaseMain() = release("main")
     fun releaseAux() = release("aux")
-    @Synchronized fun releaseAll() { if (busy) return; slots.keys.toList().forEach { release(it) } }
+    @Synchronized fun releaseAll() { if (busy || pinned) return; slots.keys.toList().forEach { release(it) } }
 
     /** Ejecuta la sesión; [cancelActive] puede abortar la ejecución en curso. */
     fun run(s: OrtSession, inputs: Map<String, OnnxTensor>): OrtSession.Result {

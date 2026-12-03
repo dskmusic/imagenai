@@ -62,7 +62,7 @@ object GenFill {
         val xs = origins(bb[0] - rl, bb[2] - rl, side, rw); val ys = origins(bb[1] - rt, bb[3] - rt, side, rh)
 
         progress(0.02f)
-        val emb = Diffusion.embed(tok, prompt, f, accel)
+        val emb = Diffusion.embedCached(tok, prompt, f, accel)
         progress(0.1f)
         Diffusion.prepareUnet(f, accel)
         var changed: Rect? = null

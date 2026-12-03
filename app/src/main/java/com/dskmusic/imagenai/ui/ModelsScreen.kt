@@ -36,15 +36,23 @@ import com.dskmusic.imagenai.models.Err
 import com.dskmusic.imagenai.models.Status
 
 fun groupTitle(g: String) = when (g) {
+    Catalog.GEN -> R.string.group_gen
     Catalog.INPAINT -> R.string.group_inpaint
-    Catalog.BG -> R.string.group_bg
-    Catalog.SAM -> R.string.group_sam
-    Catalog.TEXT -> R.string.group_text
-    else -> R.string.group_objects
+    else -> R.string.group_sam
 }
 
 private fun tierLabel(t: String) = when (t) { "light" -> R.string.tier_light; "quality" -> R.string.tier_quality; else -> R.string.tier_balanced }
 private fun errLabel(e: Err) = when (e) { Err.NO_NET -> R.string.err_no_net; Err.SPACE -> R.string.err_space; Err.CORRUPT -> R.string.err_corrupt; Err.NETWORK -> R.string.err_network }
+@Composable
+private fun deviceRamGb(): Float {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    return remember {
+        val mi = android.app.ActivityManager.MemoryInfo()
+        ctx.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(mi)
+        mi.totalMem / (1024f * 1024f * 1024f)
+    }
+}
+
 fun sizeText(bytes: Long): String = if (bytes >= (10L shl 20)) "${bytes shr 20} MB" else String.format(java.util.Locale.US, "%.1f MB", bytes / 1048576.0)
 
 /** Devuelve la acción "descargar": en datos móviles (con "solo Wi-Fi" activo) pide confirmación antes. */
@@ -95,6 +103,12 @@ private fun ModelCard(def: ModelDef, download: (String) -> Unit) {
                     Text("${sizeText(def.totalSize)} · ${def.license}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
+            val ram = deviceRamGb()
+            if (def.minRamGb > 0) Text(
+                stringResource(if (ram < def.minRamGb * 0.75f) R.string.ram_warn else R.string.ram_rec, def.minRamGb),
+                style = MaterialTheme.typography.bodySmall,
+                color = if (ram < def.minRamGb * 0.75f) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             when (st.status) {
                 Status.READY -> Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.model_ready), Modifier.weight(1f), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)

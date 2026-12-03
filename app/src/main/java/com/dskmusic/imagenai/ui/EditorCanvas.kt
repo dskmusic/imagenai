@@ -37,7 +37,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.dskmusic.imagenai.ImagenAIApp
-import com.dskmusic.imagenai.editor.BgCompose
 import com.dskmusic.imagenai.editor.EditorViewModel
 import com.dskmusic.imagenai.editor.Mode
 import com.dskmusic.imagenai.editor.Tool
@@ -144,7 +143,7 @@ fun EditorCanvas(vm: EditorViewModel, vt: ViewTransform, modifier: Modifier = Mo
     val tint = remember { Paint().apply { color = 0x99FF1744.toInt() } }
     val imgPaint = remember { Paint() }
     val bmp = vm.work
-    vt.iw = vm.imgW; vt.ih = vm.imgH
+    vt.iw = vm.viewW; vt.ih = vm.viewH
     var cursor by remember { mutableStateOf<Offset?>(null) }
     var cursorR by remember { mutableStateOf(0f) }
     var loupeRight by remember { mutableStateOf(false) }   // la lupa salta a la esquina contraria si el dedo se acerca
@@ -155,18 +154,28 @@ fun EditorCanvas(vm: EditorViewModel, vt: ViewTransform, modifier: Modifier = Mo
         return if (ImagenAIApp.prefs.brushFollowsZoom) dp / vt.fit else dp / (vt.fit * vt.scale)
     }
 
+    val extTint = remember { Paint().apply { color = 0x6600B0FF } }
+
+    /** [dst] es el rectángulo de TODO el lienzo (en Ampliar, la imagen más el área nueva). */
     fun scene(nc: android.graphics.Canvas, dst: RectF, w: Bitmap, smooth: Boolean) {
         imgPaint.isFilterBitmap = smooth
+        val f = dst.width() / vm.viewW.coerceAtLeast(1)
+        val ox = if (vm.mode == Mode.EXTEND) vm.ext.left else 0
+        val oy = if (vm.mode == Mode.EXTEND) vm.ext.top else 0
         nc.drawRect(dst, checker)
-        val matte = vm.matte
+        if (vm.mode == Mode.EXTEND && !vm.comparing) nc.drawRect(dst, extTint)
         val orig = vm.original
-        if (vm.comparing && orig != null) nc.drawBitmap(orig, null, dst, imgPaint)
-        else if (vm.mode == Mode.BG && matte != null) {
-            val blur = if (vm.bg.kind == 3) vm.blurPreview(vm.bg.blur) else null
-            BgCompose.draw(nc, w, matte, dst, vm.bg, blur, smooth)
-        } else nc.drawBitmap(w, null, dst, imgPaint)
-        if (vm.mode == Mode.REMOVE && !vm.comparing) vm.mask?.let { nc.drawBitmap(it, null, dst, tint) }
-        if (vm.mode == Mode.REMOVE && !vm.comparing) vm.revMask?.let { nc.drawBitmap(it, null, dst, tint) }
+        if (vm.comparing && orig != null) {
+            val l = dst.left + (ox + vm.origX) * f; val t = dst.top + (oy + vm.origY) * f
+            nc.drawBitmap(orig, null, RectF(l, t, l + orig.width * vm.origScale * f, t + orig.height * vm.origScale * f), imgPaint)
+        } else {
+            val l = dst.left + ox * f; val t = dst.top + oy * f
+            nc.drawBitmap(w, null, RectF(l, t, l + w.width * f, t + w.height * f), imgPaint)
+        }
+        if (vm.mode == Mode.FILL && !vm.comparing) {
+            vm.mask?.let { nc.drawBitmap(it, null, dst, tint) }
+            vm.revMask?.let { nc.drawBitmap(it, null, dst, tint) }
+        }
     }
 
     Box(
@@ -233,17 +242,18 @@ fun EditorCanvas(vm: EditorViewModel, vt: ViewTransform, modifier: Modifier = Mo
         Canvas(
             Modifier.fillMaxSize().graphicsLayer { scaleX = vt.scale; scaleY = vt.scale; translationX = vt.tx; translationY = vt.ty },
         ) {
-            val rev = vm.rev; val mrev = vm.maskRev; val trev = vm.matteRev; val hv = vm.history.version
+            val rev = vm.rev; val mrev = vm.maskRev; val hv = vm.history.version; val ev = vm.ext
             val w = vm.work ?: return@Canvas
-            val fit = min(size.width / w.width, size.height / w.height)
-            val fw = w.width * fit; val fh = w.height * fit
+            val vwi = vm.viewW; val vhi = vm.viewH
+            val fit = min(size.width / vwi, size.height / vhi)
+            val fw = vwi * fit; val fh = vhi * fit
             val l = (size.width - fw) / 2f; val t = (size.height - fh) / 2f
             val dst = RectF(l, t, l + fw, t + fh)
             val sc = vt.scale
             drawIntoCanvas { c -> scene(c.nativeCanvas, dst, w, sc * fit < 3f) }
             fun px(p: Offset) = Offset(l + p.x * fit, t + p.y * fit)
             val lw = 2.dp.toPx() / sc
-            if (vm.mode == Mode.REMOVE) {
+            if (vm.mode == Mode.FILL) {
                 if (vm.lasso.size > 1) {
                     val path = androidx.compose.ui.graphics.Path().apply { moveTo(px(vm.lasso[0]).x, px(vm.lasso[0]).y); for (i in 1 until vm.lasso.size) lineTo(px(vm.lasso[i]).x, px(vm.lasso[i]).y); close() }
                     drawPath(path, Color(0x55FF1744)); drawPath(path, Color.White, style = Stroke(lw))
@@ -253,12 +263,6 @@ fun EditorCanvas(vm: EditorViewModel, vt: ViewTransform, modifier: Modifier = Mo
                     val pa = px(a); val pb = px(b)
                     drawRect(Color(0x55FF1744), Offset(min(pa.x, pb.x), min(pa.y, pb.y)), Size(abs(pa.x - pb.x), abs(pa.y - pb.y)))
                     drawRect(Color.White, Offset(min(pa.x, pb.x), min(pa.y, pb.y)), Size(abs(pa.x - pb.x), abs(pa.y - pb.y)), style = Stroke(lw))
-                }
-                for (bx in vm.boxes) {
-                    val r = bx.rect
-                    val tl = px(Offset(r.left, r.top)); val sz = Size(r.width() * fit, r.height() * fit)
-                    drawRect(if (bx.selected) Color(0x55FF1744) else Color(0x2200B0FF), tl, sz)
-                    drawRect(if (bx.selected) Color(0xFFFF1744) else Color(0xFF00B0FF), tl, sz, style = Stroke(lw))
                 }
                 for (p in vm.samPoints) {
                     val c = px(Offset(p.x, p.y))
@@ -279,7 +283,7 @@ fun EditorCanvas(vm: EditorViewModel, vt: ViewTransform, modifier: Modifier = Mo
             }
             val c = cursor ?: return@Canvas
             if (!vm.tool.draws) return@Canvas
-            val rev = vm.rev; val mrev = vm.maskRev; val trev = vm.matteRev   // redibuja la lupa al pintar
+            val rev = vm.rev; val mrev = vm.maskRev   // redibuja la lupa al pintar
             val brushLike = vm.tool != Tool.LASSO && vm.tool != Tool.RECT
             if (brushLike) {
                 drawCircle(Color.Black, cursorR + 1.dp.toPx(), c, style = Stroke(1.dp.toPx()))
@@ -289,11 +293,11 @@ fun EditorCanvas(vm: EditorViewModel, vt: ViewTransform, modifier: Modifier = Mo
             val ls = 120.dp.toPx(); val lm = 8.dp.toPx(); val r = 14.dp.toPx()
             val bl = if (loupeRight) size.width - lm - ls else lm
             val cx = bl + ls / 2; val cy = lm + ls / 2
-            val fit = min(size.width / w.width, size.height / w.height)
+            val fit = min(size.width / vm.viewW, size.height / vm.viewH)
             val ip = vt.toImage(c)
             val mag = 2.5f
             val s = fit * vt.scale * mag                       // píxeles de lupa por píxel de imagen
-            val dst = RectF(cx - ip.x * s, cy - ip.y * s, cx - ip.x * s + w.width * s, cy - ip.y * s + w.height * s)
+            val dst = RectF(cx - ip.x * s, cy - ip.y * s, cx - ip.x * s + vm.viewW * s, cy - ip.y * s + vm.viewH * s)
             val box = androidx.compose.ui.graphics.Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(bl, lm, bl + ls, lm + ls, androidx.compose.ui.geometry.CornerRadius(r))) }
             clipPath(box) {
                 drawRect(Color.Black, Offset(bl, lm), Size(ls, ls))

@@ -16,8 +16,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.CloudDownload
-import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material3.Button
@@ -39,10 +39,10 @@ import kotlinx.coroutines.launch
 @Composable
 fun TutorialScreen(onDone: () -> Unit) {
     val pages = listOf(
-        Triple(Icons.Default.Image, R.string.tut1_t, R.string.tut1_b),
+        Triple(Icons.Default.AutoAwesome, R.string.tut1_t, R.string.tut1_b),
         Triple(Icons.Default.AutoFixHigh, R.string.tut2_t, R.string.tut2_b),
-        Triple(Icons.Default.TouchApp, R.string.tut3_t, R.string.tut3_b),
-        Triple(Icons.Default.Layers, R.string.tut4_t, R.string.tut4_b),
+        Triple(Icons.Default.AspectRatio, R.string.tut3_t, R.string.tut3_b),
+        Triple(Icons.Default.TouchApp, R.string.tut4_t, R.string.tut4_b),
         Triple(Icons.Default.CloudDownload, R.string.tut5_t, R.string.tut5_b),
         Triple(Icons.Default.Lock, R.string.tut6_t, R.string.tut6_b),
     )

@@ -69,3 +69,18 @@ fun SaveDialog(width: Int, height: Int, onDismiss: () -> Unit, onSave: (SaveOpti
         dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
+
+/**
+ * Devuelve la acción de guardar: en Android 9 o anterior pide antes el permiso de escritura (en 10+ no hace falta, se usa MediaStore).
+ */
+@Composable
+fun rememberSaveAction(save: (SaveOptions) -> Unit): (SaveOptions) -> Unit {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var pending by remember { mutableStateOf<SaveOptions?>(null) }
+    val perm = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { pending?.let(save) }
+    return { o ->
+        if (android.os.Build.VERSION.SDK_INT < 29 && ctx.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            pending = o; perm.launch(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        } else save(o)
+    }
+}
