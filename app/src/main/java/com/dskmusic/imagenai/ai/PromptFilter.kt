@@ -18,12 +18,15 @@ object PromptFilter {
     /** Textos reportados por el usuario en la app (se guardan en Prefs): se bloquean a partir de entonces. */
     @Volatile var reported: Set<String> = emptySet()
 
+    /** Ajustes → "Filtro de contenido". Apagado, solo se bloquea lo reportado y lo sexual con menores (siempre). */
+    @Volatile var enabled: Boolean = true
+
     /** true si el texto no debe enviarse al modelo. */
     fun blocked(prompt: String): Boolean {
         val t = norm(prompt)
-        if (norm(prompt).trim() in reported) return true
-        if (sexual.containsMatchIn(t)) return true
-        return false
+        if (t.trim() in reported) return true
+        if (involvesMinors(prompt)) return true
+        return enabled && sexual.containsMatchIn(t)
     }
 
     fun key(prompt: String) = norm(prompt).trim()

@@ -234,4 +234,10 @@
     <string name="exit_title">Leave ImagenAI?</string>
     <string name="exit_body">Press Leave to close the app.</string>
     <string name="exit_btn">Leave</string>
+    <string name="content_filter">Content filter</string>
+    <string name="content_filter_hint">Blocks sexual prompts. When off, you are responsible for what you generate and where you share it. Sexual content involving minors is always blocked.</string>
+    <string name="blocked_title">Prompt blocked</string>
+    <string name="blocked_body">The content filter does not allow this description. Edit it and try again, or turn the filter off in Settings.</string>
+    <string name="blocked_retry">Edit and generate</string>
+    <string name="image_zoom_hint">Pinch or double-tap to zoom</string>
 </resources>
