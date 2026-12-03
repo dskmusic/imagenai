@@ -37,7 +37,7 @@ HTML/
 docs/*
 !docs/screenshots/
 manuales/
-screenshots/
+/screenshots/
 capturas/
 
 # Scripts personales (gradlew.bat sí se sube)
