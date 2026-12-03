@@ -20,7 +20,7 @@ class GenIndex(val items: List<GenEntry> = emptyList())
  * como PNG (~0,4 MB cada una). Así una generación larga no se pierde si Android mata el proceso.
  */
 class GenHistory(ctx: Context) {
-    companion object { const val MAX = 24 }
+    companion object { const val MAX = 200 }
 
     private val dir = File(ctx.filesDir, "history").apply { mkdirs() }
     private val index = File(dir, "index.json")
@@ -51,6 +51,8 @@ class GenHistory(ctx: Context) {
     }.getOrNull()
 
     @Synchronized fun remove(e: GenEntry) { items.remove(e); File(dir, "${e.id}.png").delete(); persist() }
+
+    @Synchronized fun removeAll(es: Collection<GenEntry>) { es.forEach { items.remove(it); File(dir, "${it.id}.png").delete() }; persist() }
 
     @Synchronized fun clear() { items.clear(); dir.listFiles()?.forEach { it.delete() }; persist() }
 }

@@ -159,20 +159,9 @@ fun CreateScreen(vm: CreateViewModel, editor: EditorViewModel, nav: Nav) {
     val repCur = vm.current
     if (viewer) {
         if (repCur == null) viewer = false
-        else ImageViewer(repCur, busy = vm.busyRes != null, onShare = { vm.share { ctx.startActivity(it) } }, onClose = { viewer = false })
+        else ImageViewer(repCur, busy = vm.busyRes != null, onShare = { vm.share { ctx.startActivity(it) } }, onReport = { viewer = false; reportDlg = true }, onReuse = null, onClose = { viewer = false })
     }
-    if (reportDlg && repCur != null) AlertDialog(
-        onDismissRequest = { reportDlg = false },
-        title = { Text(stringResource(R.string.report_title)) },
-        text = { Text(stringResource(R.string.report_body_dlg)) },
-        confirmButton = { Button({ reportDlg = false; vm.reportAndRemove(repCur) }) { Text(stringResource(R.string.report_remove)) } },
-        dismissButton = {
-            Row {
-                TextButton({ reportDlg = false; reportContent(ctx, vm.metaOf(repCur)) }) { Text(stringResource(R.string.report_email), maxLines = 1) }
-                TextButton({ reportDlg = false }) { Text(stringResource(R.string.cancel)) }
-            }
-        },
-    )
+    if (reportDlg && repCur != null) ReportDialog(vm, repCur) { reportDlg = false }
 
     val busy = vm.busyRes != null
     Scaffold(
@@ -263,8 +252,7 @@ fun CreateScreen(vm: CreateViewModel, editor: EditorViewModel, nav: Nav) {
                         }
                         ActionBtn(Icons.Default.Save, R.string.save, !busy) { saveDialog = true }
                         ActionBtn(Icons.Default.Share, R.string.share, !busy) { vm.share { ctx.startActivity(it) } }
-                        ActionBtn(Icons.Default.Flag, R.string.report, true) { reportDlg = true }
-                    }
+                                    }
                 }
 
                 // Historial
@@ -302,7 +290,7 @@ private fun ActionBtn(icon: androidx.compose.ui.graphics.vector.ImageVector, lab
 
 /** Imagen a pantalla completa: pellizco = zoom, doble toque = ampliar/ajustar; prompt, semilla, compartir y cerrar abajo. */
 @Composable
-private fun ImageViewer(r: com.dskmusic.imagenai.editor.GenResult, busy: Boolean, onShare: () -> Unit, onClose: () -> Unit) {
+internal fun ImageViewer(r: com.dskmusic.imagenai.editor.GenResult, busy: Boolean, onShare: () -> Unit, onReport: (() -> Unit)?, onReuse: (() -> Unit)?, onClose: () -> Unit) {
     Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         var scale by remember { mutableFloatStateOf(1f) }
         var off by remember { mutableStateOf(Offset.Zero) }
@@ -334,6 +322,8 @@ private fun ImageViewer(r: com.dskmusic.imagenai.editor.GenResult, busy: Boolean
                 Text("${stringResource(R.string.seed)}: ${r.entry.seed} · ${stringResource(R.string.ai_generated)}", color = Color(0xCCFFFFFF), style = MaterialTheme.typography.labelMedium)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     FilledTonalIconButton(onShare, enabled = !busy) { Icon(Icons.Default.Share, stringResource(R.string.share)) }
+                    if (onReuse != null) FilledTonalIconButton(onReuse) { Icon(Icons.Default.AutoAwesome, stringResource(R.string.archive_reuse)) }
+                    if (onReport != null) FilledTonalIconButton(onReport) { Icon(Icons.Default.Flag, stringResource(R.string.report)) }
                     Text(stringResource(R.string.image_zoom_hint), Modifier.weight(1f), color = Color(0xCCFFFFFF), style = MaterialTheme.typography.labelSmall)
                     Button(onClose) { Icon(Icons.Default.Close, null, Modifier.size(18.dp)); Text(stringResource(R.string.close), Modifier.padding(start = 4.dp), maxLines = 1) }
                 }
@@ -376,4 +366,22 @@ internal fun reportContent(ctx: android.content.Context, m: com.dskmusic.imagena
             ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         )
     } catch (_: Exception) { android.widget.Toast.makeText(ctx, DSK_MAIL, android.widget.Toast.LENGTH_LONG).show() }
+}
+
+/** Reporte dentro de la app (política de Google Play): borra la imagen y bloquea ese texto en este dispositivo, o lo envía por correo. */
+@Composable
+internal fun ReportDialog(vm: CreateViewModel, r: com.dskmusic.imagenai.editor.GenResult, onDismiss: () -> Unit) {
+    val ctx = LocalContext.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.report_title)) },
+        text = { Text(stringResource(R.string.report_body_dlg)) },
+        confirmButton = { Button({ onDismiss(); vm.reportAndRemove(r) }) { Text(stringResource(R.string.report_remove)) } },
+        dismissButton = {
+            Row {
+                TextButton({ onDismiss(); reportContent(ctx, vm.metaOf(r)) }) { Text(stringResource(R.string.report_email), maxLines = 1) }
+                TextButton(onDismiss) { Text(stringResource(R.string.cancel)) }
+            }
+        },
+    )
 }

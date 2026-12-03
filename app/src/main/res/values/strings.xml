@@ -242,4 +242,20 @@
     <string name="image_zoom_hint">Pinch or double-tap to zoom</string>
     <string name="history_delete_title">Delete this image?</string>
     <string name="history_delete_body">It will be removed from the history. Saved copies are not affected.</string>
+    <string name="extend_prompt_label">What goes in the new area? (optional)</string>
+    <string name="home_archive">Generation archive</string>
+    <string name="home_archive_hint">Browse, sort and manage everything you generated.</string>
+    <string name="archive_title">Generation archive</string>
+    <string name="archive_empty_title">Archive empty</string>
+    <string name="archive_empty_body">You haven't generated any images yet.</string>
+    <string name="archive_sort">Sort</string>
+    <string name="archive_sort_new">Newest first</string>
+    <string name="archive_sort_old">Oldest first</string>
+    <string name="archive_sort_prompt">Prompt A–Z</string>
+    <string name="archive_select">Select</string>
+    <string name="archive_select_all">Select all</string>
+    <string name="archive_selected">%1$d selected</string>
+    <string name="archive_count">%1$d images</string>
+    <string name="archive_delete_title">Delete %1$d images?</string>
+    <string name="archive_reuse">Use prompt and seed</string>
 </resources>

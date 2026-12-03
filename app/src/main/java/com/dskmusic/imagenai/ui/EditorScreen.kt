@@ -103,23 +103,9 @@ fun EditorScreen(vm: EditorViewModel, nav: Nav, onExit: () -> Unit) {
         if (vm.msg != null) { toastShown = true; kotlinx.coroutines.delay(2400); toastShown = false }
     }
     var saveDialog by remember { mutableStateOf(false) }
-    var reportDlg by remember { mutableStateOf(false) }
     val doSave = rememberSaveAction { vm.save(it) }
     if (saveDialog) SaveDialog(vm.imgW, vm.imgH, { saveDialog = false }) { o -> saveDialog = false; doSave(o) }
     vm.needGroup?.let { g -> NeedModelDialog(g, { vm.needGroup = null; vm.cancelPending() }, { vm.needGroup = null; vm.cancelPending(); nav.push(Screen.Models) }, { vm.needGroup = null; vm.resumePending() }) }
-
-    if (reportDlg) androidx.compose.material3.AlertDialog(
-        onDismissRequest = { reportDlg = false },
-        title = { Text(stringResource(R.string.report_title)) },
-        text = { Text(stringResource(R.string.report_body_edit)) },
-        confirmButton = { Button({ reportDlg = false; vm.reportGenerated() }) { Text(stringResource(R.string.report_block), maxLines = 1) } },
-        dismissButton = {
-            Row {
-                TextButton({ reportDlg = false; vm.meta?.let { reportContent(ctx, it) } }) { Text(stringResource(R.string.report_email), maxLines = 1) }
-                TextButton({ reportDlg = false }) { Text(stringResource(R.string.cancel)) }
-            }
-        },
-    )
 
     Scaffold(
         topBar = {
@@ -127,7 +113,6 @@ fun EditorScreen(vm: EditorViewModel, nav: Nav, onExit: () -> Unit) {
                 title = { AppTitle(26.sp, showBy = false) },
                 navigationIcon = { BackButton(onExit) },
                 actions = {
-                    if (vm.meta?.prompt?.isNotBlank() == true) IconButton({ reportDlg = true }) { Icon(Icons.Default.Flag, stringResource(R.string.report)) }
                     TextButton({ saveDialog = true }) { Text(stringResource(R.string.save).uppercase(), style = MaterialTheme.typography.titleMedium) }
                     IconButton({ vm.share { ctx.startActivity(it) } }) { Icon(Icons.Default.Share, stringResource(R.string.share)) }
                     IconButton({ nav.push(Screen.Help) }) { Icon(Icons.AutoMirrored.Filled.HelpOutline, stringResource(R.string.help)) }
