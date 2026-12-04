@@ -79,6 +79,14 @@ class Prefs(ctx: Context) {
         sp.edit().putString("recents", l.joinToString(",") { (it.toLong() and 0xFFFFFFFFL).toString() }).apply()
     }
 
+    private val _faceSel = mutableStateOf(sp.getString("faceSel", "") ?: "")
+    /** Id de la cara guardada elegida para el cambio de caras ("" = ninguna). */
+    var faceSel: String get() = _faceSel.value; set(v) { _faceSel.value = v; sp.edit().putString("faceSel", v).apply() }
+
+    private val _createFace = mutableStateOf(sp.getString("createFace", "") ?: "")
+    /** Cara guardada que se pone en las imágenes de "Crear" ("" = no cambiar caras). */
+    var createFace: String get() = _createFace.value; set(v) { _createFace.value = v; sp.edit().putString("createFace", v).apply() }
+
     /** Id del modelo elegido para [group] ("" = el de por defecto). */
     fun model(group: String): String = models[group] ?: ""
     fun setModel(group: String, id: String) { models[group] = id; sp.edit().putString("model_$group", id).apply() }

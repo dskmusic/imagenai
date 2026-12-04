@@ -13,6 +13,7 @@ class ImagenAIApp : Application() {
         lateinit var prefs: Prefs
         lateinit var models: ModelManager
         lateinit var history: GenHistory
+        lateinit var faces: com.dskmusic.imagenai.ai.FaceStore
         private lateinit var app: ImagenAIApp
         /** Tokenizador CLIP: se carga la primera vez que se usa (parsea 1 MB de vocabulario). */
         val tokenizer: ClipTokenizer by lazy { ClipTokenizer(app) }
@@ -26,6 +27,7 @@ class ImagenAIApp : Application() {
         prefs = Prefs(this)
         models = ModelManager(this, Catalog.load(this), prefs)
         history = GenHistory(this)
+        faces = com.dskmusic.imagenai.ai.FaceStore(this)
         com.dskmusic.imagenai.ai.PromptFilter.reported = prefs.reportedPrompts
         com.dskmusic.imagenai.ai.PromptFilter.enabled = prefs.contentFilter
     }

@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Refresh
@@ -112,6 +113,13 @@ fun CreateScreen(vm: CreateViewModel, editor: EditorViewModel, nav: Nav) {
     var viewer by remember { mutableStateOf(false) }
     var delEntry by remember { mutableStateOf<GenEntry?>(null) }
     val doSave = rememberSaveAction { vm.save(it) }
+    var pickFace by remember { mutableStateOf(false) }
+    if (pickFace) FacePickerDialog(
+        selected = ImagenAIApp.prefs.createFace,
+        onPick = { ImagenAIApp.prefs.createFace = it; pickFace = false },
+        onManage = { pickFace = false; nav.push(Screen.FaceManager) },
+        onDismiss = { pickFace = false },
+    )
 
     var toastShown by remember { mutableStateOf(false) }
     LaunchedEffect(vm.msg?.id) { if (vm.msg != null) { toastShown = true; delay(2400); toastShown = false } }
@@ -238,6 +246,14 @@ fun CreateScreen(vm: CreateViewModel, editor: EditorViewModel, nav: Nav) {
                     (2..steps).forEach { n -> FilterChip(cur == n, { ImagenAIApp.prefs.genSteps = n }, { Text(stringResource(R.string.n_steps, n), maxLines = 1) }, enabled = !busy) }
                 }
                 Text(stringResource(R.string.seed_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+                // Cambiar la cara de lo generado por una cara guardada (generar → cambiar → restaurar)
+                val faceOn = ImagenAIApp.faces.get(ImagenAIApp.prefs.createFace)
+                if (mm.isReady("faceswap")) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                    FilterChip(faceOn != null, { pickFace = true }, { Text(faceOn?.let { stringResource(R.string.cr_face_with, it.name) } ?: stringResource(R.string.cr_face), maxLines = 1) },
+                        enabled = !busy, leadingIcon = { Icon(Icons.Default.Face, null, Modifier.size(18.dp)) })
+                    if (faceOn != null) FilterChip(false, { ImagenAIApp.prefs.createFace = "" }, { Text(stringResource(R.string.cr_face_off), maxLines = 1) }, enabled = !busy)
+                }
 
                 // Resultado
                 val cur = vm.current

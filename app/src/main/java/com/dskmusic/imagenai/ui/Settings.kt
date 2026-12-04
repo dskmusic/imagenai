@@ -104,6 +104,40 @@ fun SettingsScreen(nav: Nav) {
             if (p.exportFormat != 0) LabeledSlider(stringResource(R.string.quality), p.exportQuality.toFloat(), 50f..100f, "${p.exportQuality} %") { p.exportQuality = it.toInt() }
             Text(stringResource(R.string.export_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             HorizontalDivider()
+            // Copia de seguridad: ajustes + caras guardadas en un JSON
+            Section(R.string.backup)
+            var restartDlg by remember { mutableStateOf(false) }
+            fun toast(r: Int, vararg a: Any) = android.widget.Toast.makeText(ctx, ctx.getString(r, *a), android.widget.Toast.LENGTH_LONG).show()
+            val exp = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")) { uri ->
+                if (uri != null) runCatching {
+                    val t = com.dskmusic.imagenai.settings.ConfigBackup.export(ctx, ImagenAIApp.faces)
+                    ctx.contentResolver.openOutputStream(uri)!!.use { it.write(t.toByteArray()) }
+                }.onSuccess { toast(R.string.backup_exported) }.onFailure { toast(R.string.backup_error, it.message ?: "") }
+            }
+            val imp = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+                if (uri != null) runCatching {
+                    val t = ctx.contentResolver.openInputStream(uri)!!.use { String(it.readBytes()) }
+                    com.dskmusic.imagenai.settings.ConfigBackup.import(ctx, ImagenAIApp.faces, t)
+                }.onSuccess { restartDlg = true }.onFailure { toast(R.string.backup_error, it.message ?: "") }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton({ exp.launch("imagenai-config.json") }, Modifier.weight(1f)) { Text(stringResource(R.string.backup_export), maxLines = 1) }
+                OutlinedButton({ imp.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }, Modifier.weight(1f)) { Text(stringResource(R.string.backup_import), maxLines = 1) }
+            }
+            Text(stringResource(R.string.backup_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (restartDlg) AlertDialog(
+                onDismissRequest = {},
+                title = { Text(stringResource(R.string.backup_done_title)) },
+                text = { Text(stringResource(R.string.backup_done_body)) },
+                // Los ajustes se leen al arrancar: se reinicia la app para aplicarlos.
+                confirmButton = {
+                    Button({
+                        ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)?.let { ctx.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) }
+                        Runtime.getRuntime().exit(0)
+                    }) { Text(stringResource(R.string.backup_restart)) }
+                },
+            )
+            HorizontalDivider()
             OutlinedButton({ nav.push(Screen.Tutorial) }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.replay_tutorial)) }
             OutlinedButton({ nav.push(Screen.Help) }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.help)) }
             HorizontalDivider()

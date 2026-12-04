@@ -17,6 +17,8 @@ import com.dskmusic.imagenai.ImagenAIApp
 import com.dskmusic.imagenai.R
 import com.dskmusic.imagenai.ai.Catalog
 import com.dskmusic.imagenai.ai.Diffusion
+import com.dskmusic.imagenai.ai.FaceFiles
+import com.dskmusic.imagenai.ai.FaceSwap
 import com.dskmusic.imagenai.ai.DiffusionFiles
 import com.dskmusic.imagenai.ai.ModelDef
 import com.dskmusic.imagenai.ai.Ort
@@ -118,15 +120,28 @@ class CreateViewModel(app: Application) : AndroidViewModel(app) {
                 val emb = Diffusion.embedCached(tok, if (prefs.enhancePrompt) p + QUALITY else p, f, prefs.accel)
                 progress = 0.06f
                 Diffusion.prepareUnet(f, prefs.accel)
+                // Con cara elegida, las imágenes se guardan al final: primero se generan todas y luego se cambia la cara (un modelo grande cada vez).
+                val ident = faceIdentity()
+                val raw = ArrayList<Pair<Bitmap, Long>>()
+                val gen = if (ident != null) 0.7f else 1f
+                var first = true
+                suspend fun publish(bmp: Bitmap, s: Long) {
+                    val entry = hist.add(bmp, p, s, def.id, f.steps)
+                    withContext(Dispatchers.Main) { if (first) { results.clear(); selected = 0; first = false }; results.add(GenResult(entry, bmp)) }
+                }
                 for (i in 0 until n) {
                     if (self?.isActive == false) throw CancellationException()
                     val s = baseSeed + i
-                    val x0 = Diffusion.generateLatent(emb, s, f, prefs.accel) { k -> progress = 0.06f + 0.94f * (i + 0.8f * k) / n }
-                    progress = 0.06f + 0.94f * (i + 0.8f) / n
+                    val x0 = Diffusion.generateLatent(emb, s, f, prefs.accel) { k -> progress = 0.06f + (gen - 0.06f) * (i + 0.8f * k) / n }
+                    progress = 0.06f + (gen - 0.06f) * (i + 0.8f) / n
                     val bmp = Diffusion.decode(x0, f, prefs.accel)
-                    val entry = hist.add(bmp, p, s, def.id, f.steps)
-                    withContext(Dispatchers.Main) { if (i == 0) { results.clear(); selected = 0 }; results.add(GenResult(entry, bmp)) }   // la imagen anterior se queda hasta que llega la nueva
-                    progress = 0.06f + 0.94f * (i + 1f) / n
+                    if (ident != null) raw.add(bmp to s) else publish(bmp, s)
+                    progress = 0.06f + (gen - 0.06f) * (i + 1f) / n
+                }
+                if (ident != null) {
+                    Diffusion.release()
+                    val out = swapAll(raw.map { it.first }, ident, { self?.isActive == false }) { progress = gen + (1f - gen) * it }
+                    raw.forEachIndexed { i, (_, s) -> publish(out[i], s) }
                 }
                 ok = true
                 if (totalRamGb() < 10f) Diffusion.release()
@@ -153,6 +168,34 @@ class CreateViewModel(app: Application) : AndroidViewModel(app) {
         }
         job = j
         j.start()
+    }
+
+    /** Identidad de la cara elegida para "Crear", o null si no hay cara, faltan los modelos o la cara ya no existe. */
+    private fun faceIdentity(): FloatArray? {
+        val id = prefs.createFace.ifEmpty { return null }
+        if (!models.isReady("faceswap") || ImagenAIApp.faces.get(id) == null) return null
+        return runCatching { ImagenAIApp.faces.identity(id) }.getOrNull()
+    }
+
+    /**
+     * Cambia la cara de cada imagen y la restaura (GFPGAN). Una imagen sin cara detectable se queda como está, sin error.
+     * Primero se detecta en todas, luego se cambia y se restaura (un modelo grande cargado cada vez).
+     */
+    private fun swapAll(src: List<Bitmap>, ident: FloatArray, cancelled: () -> Boolean, prog: (Float) -> Unit): List<Bitmap> {
+        val files = FaceFiles.of(models) ?: return src
+        val out = ArrayList<Bitmap>(src)
+        try {
+            val faces = src.mapIndexed { i, b -> FaceSwap.detect(b, files).also { prog(0.2f * (i + 1) / src.size) } }
+            src.forEachIndexed { i, b ->
+                if (faces[i].isEmpty()) return@forEachIndexed
+                try {
+                    out[i] = FaceSwap.swap(b, ident, files, faces[i], 1f, cancelled).first
+                } catch (e: CancellationException) { throw e
+                } catch (e: Throwable) { android.util.Log.e("ImagenAI", "swap in create", e) }   // se conserva la imagen original
+                prog(0.2f + 0.8f * (i + 1) / src.size)
+            }
+        } finally { FaceSwap.release() }
+        return out
     }
 
     /** Texto del fallo: dispositivo, ajustes, cadena de excepciones y las últimas líneas del logcat de la propia app. */
