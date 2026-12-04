@@ -68,36 +68,20 @@ private fun NoiseLoop(modifier: Modifier = Modifier) {
 }
 
 /**
- * Zona del resultado mientras se genera ([waiting]): recuadro 1:1 con el ruido en bucle y el porcentaje. Cuando llega la imagen el recuadro
- * se "apaga" como una tele antigua (se aplasta en una línea que se encoge y desaparece) y entonces se muestra [content].
+ * Zona del resultado mientras se genera ([waiting]): recuadro 1:1 con el ruido en bucle, el porcentaje y los segundos.
+ * Cuando llega la imagen se muestra [content] directamente, sin animación.
  */
 @Composable
 fun GenStage(waiting: Boolean, progress: Float, content: @Composable () -> Unit) {
-    val off = remember { Animatable(0f) }
-    var shown by remember { mutableStateOf(waiting) }
-    LaunchedEffect(waiting) {
-        if (waiting) { off.snapTo(0f); shown = true }
-        else if (shown) { off.animateTo(1f, tween(650, easing = LinearEasing)); shown = false }
-    }
-    if (!shown) { content(); return }
-    val t = off.value
-    val squash = (t / 0.6f).coerceIn(0f, 1f)            // fase 1: se aplasta en una línea
-    val fade = ((t - 0.6f) / 0.4f).coerceIn(0f, 1f)     // fase 2: la línea se encoge y se apaga
+    if (!waiting) { content(); return }
     Box(Modifier.fillMaxWidth().aspectRatio(1f), contentAlignment = Alignment.Center) {
-        Box(
-            Modifier.fillMaxSize().graphicsLayer { scaleY = 1f - 0.99f * squash; scaleX = 1f - fade; alpha = 1f - 0.5f * fade }
-                .clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
-            contentAlignment = Alignment.Center,
-        ) {
+        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
             NoiseLoop(Modifier.fillMaxSize())
-            if (t == 0f) {
-                var secs by remember { mutableIntStateOf(0) }
-                LaunchedEffect(Unit) { val t0 = System.nanoTime(); while (true) { secs = ((System.nanoTime() - t0) / 1_000_000_000L).toInt(); delay(250) } }
-                val chip = Modifier.background(Color(0x99000000), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 3.dp)
-                Text("${(progress.coerceIn(0f, 1f) * 100).toInt()} %", Modifier.align(Alignment.BottomStart).padding(10.dp).then(chip), color = Color.White, style = MaterialTheme.typography.labelMedium)
-                Text("$secs s", Modifier.align(Alignment.BottomEnd).padding(10.dp).then(chip), color = Color.White, style = MaterialTheme.typography.labelMedium)
-            }
-            Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.7f * squash)))   // la imagen se "enciende" al apagarse
+            var secs by remember { mutableIntStateOf(0) }
+            LaunchedEffect(Unit) { val t0 = System.nanoTime(); while (true) { secs = ((System.nanoTime() - t0) / 1_000_000_000L).toInt(); delay(250) } }
+            val chip = Modifier.background(Color(0x99000000), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 3.dp)
+            Text("${(progress.coerceIn(0f, 1f) * 100).toInt()} %", Modifier.align(Alignment.BottomStart).padding(10.dp).then(chip), color = Color.White, style = MaterialTheme.typography.labelMedium)
+            Text("$secs s", Modifier.align(Alignment.BottomEnd).padding(10.dp).then(chip), color = Color.White, style = MaterialTheme.typography.labelMedium)
         }
     }
 }

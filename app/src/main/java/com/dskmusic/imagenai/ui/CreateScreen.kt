@@ -118,6 +118,7 @@ fun CreateScreen(vm: CreateViewModel, editor: EditorViewModel, nav: Nav) {
     val mm = ImagenAIApp.models
     var saveDialog by remember { mutableStateOf(false) }
     var viewer by remember { mutableStateOf(false) }
+    var confirmDel by remember { mutableStateOf<List<GenEntry>?>(null) }
     val doSave = rememberSaveAction { vm.save(it) }
     var pickFace by remember { mutableStateOf(false) }
     var renameDlg by remember { mutableStateOf(false) }
@@ -142,6 +143,7 @@ fun CreateScreen(vm: CreateViewModel, editor: EditorViewModel, nav: Nav) {
     var toastShown by remember { mutableStateOf(false) }
     LaunchedEffect(vm.msg?.id) { if (vm.msg != null) { toastShown = true; delay(2400); toastShown = false } }
 
+    ConfirmDeleteImages(confirmDel, { confirmDel = null }) { es -> confirmDel = null; vm.delete(es) }
     if (saveDialog) SaveDialog(512, 512, { saveDialog = false }) { o -> saveDialog = false; doSave(o) }
     vm.needGroup?.let { g ->
         NeedModelDialog(g, { vm.needGroup = null; vm.cancelPending() }, { vm.needGroup = null; vm.cancelPending(); nav.push(Screen.Models) }, { vm.needGroup = null; vm.resumePending() })
@@ -189,7 +191,7 @@ fun CreateScreen(vm: CreateViewModel, editor: EditorViewModel, nav: Nav) {
             vm.results.map { it.entry }, vm.selected, busy = vm.busyRes != null,
             onShare = { r -> vm.selected = vm.results.indexOfFirst { it.entry.id == r.entry.id }.coerceAtLeast(0); vm.share { ctx.startActivity(it) } },
             onSave = { r -> vm.selected = vm.results.indexOfFirst { it.entry.id == r.entry.id }.coerceAtLeast(0); saveDialog = true },
-            onReuse = null, onRename = { e, n -> vm.rename(e, n) }, onDelete = { e -> vm.delete(e) }, onUndo = { vm.undoDelete() }, onClose = { viewer = false },
+            onReuse = null, onRename = { e, n -> vm.rename(e, n) }, onDelete = { e -> confirmDel = listOf(e) }, onUndo = { vm.undoDelete() }, onClose = { viewer = false },
         )
     }
 
@@ -275,7 +277,7 @@ fun CreateScreen(vm: CreateViewModel, editor: EditorViewModel, nav: Nav) {
                                 r.bmp.asImageBitmap(), null,
                                 Modifier.size(72.dp).clip(RoundedCornerShape(10.dp))
                                     .border(if (i == vm.selected) BorderStroke(3.dp, MaterialTheme.colorScheme.primary) else BorderStroke(0.dp, Color.Transparent), RoundedCornerShape(10.dp))
-                                    .combinedClickable(onLongClick = { vm.delete(r.entry) }, onClick = { vm.selected = i }),
+                                    .combinedClickable(onLongClick = { confirmDel = listOf(r.entry) }, onClick = { vm.selected = i }),
                                 contentScale = ContentScale.Crop,
                             )
                         }
@@ -300,7 +302,7 @@ fun CreateScreen(vm: CreateViewModel, editor: EditorViewModel, nav: Nav) {
                     }
                     Text(stringResource(R.string.history_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     LazyRow(state = histState, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(hist.toList(), key = { it.id }) { e -> HistThumb(e, onLong = { vm.delete(e) }) { vm.load(e) } }
+                        items(hist.toList(), key = { it.id }) { e -> HistThumb(e, onLong = { confirmDel = listOf(e) }) { vm.load(e) } }
                     }
                 }
                 Spacer(Modifier.height(16.dp))

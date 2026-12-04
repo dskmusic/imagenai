@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -16,7 +18,21 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.dskmusic.imagenai.ImagenAIApp
 import com.dskmusic.imagenai.R
+import com.dskmusic.imagenai.editor.GenEntry
 import kotlinx.coroutines.delay
+
+/** Confirmación antes de borrar imágenes: tras aceptar sigue saliendo el aviso de deshacer ([UndoBar]). Con [pending] == null no se muestra. */
+@Composable
+fun ConfirmDeleteImages(pending: List<GenEntry>?, onDismiss: () -> Unit, onOk: (List<GenEntry>) -> Unit) {
+    val es = pending?.takeIf { it.isNotEmpty() } ?: return
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (es.size == 1) stringResource(R.string.delete_image_title) else stringResource(R.string.delete_images_title, es.size)) },
+        text = { Text(stringResource(R.string.delete_images_body)) },
+        confirmButton = { Button({ onOk(es) }) { Text(stringResource(R.string.delete)) } },
+        dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
 
 /**
  * Aviso discreto "Imagen borrada · Deshacer" tras un borrado. A los 5 s se borra de verdad; [onUndo] devuelve la imagen.

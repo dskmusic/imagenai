@@ -58,6 +58,63 @@
       ]
     },
     {
+      "id": "sdxs-fp16",
+      "group": "gen",
+      "tier": "light",
+      "name": "SDXS-512 DreamShaper (fp16)",
+      "license": "OpenRAIL++ (CreativeML OpenRAIL-M)",
+      "minRamGb": 8,
+      "steps": 1,
+      "maxSide": 512,
+      "files": [
+        {
+          "name": "text_encoder.onnx",
+          "size": 246280550,
+          "sha256": "af8b9ed5ae2a832d914996000b8bb1eb48c7e420e4d3da8666b8b2e9050556ab",
+          "url": "https://huggingface.co/blinkfy/CVClass-SDXS-ONNX/resolve/1fd4b780fb0ead12bbf73f60b90ab2f5d03b53a5/text_encoder/model.fp16.onnx",
+          "mirrors": [
+            "https://github.com/dskmusic/imagenai/releases/download/models-v1/sdxs-fp16.text_encoder.onnx"
+          ]
+        },
+        {
+          "name": "unet.onnx",
+          "size": 689988794,
+          "sha256": "238b7b300bb0545222645669dbd1b345af2b31ea917a9ceb6dfd83c24e98256f",
+          "url": "https://huggingface.co/blinkfy/CVClass-SDXS-ONNX/resolve/1fd4b780fb0ead12bbf73f60b90ab2f5d03b53a5/unet/model.fp16.onnx",
+          "mirrors": [
+            "https://github.com/dskmusic/imagenai/releases/download/models-v1/sdxs-fp16.unet.onnx"
+          ]
+        },
+        {
+          "name": "vae_decoder.onnx",
+          "size": 2468157,
+          "sha256": "60c78268e188011e6a73c452d03aaf6877a53f153eb91ca8265efc17c6b26fa0",
+          "url": "https://huggingface.co/blinkfy/CVClass-SDXS-ONNX/resolve/1fd4b780fb0ead12bbf73f60b90ab2f5d03b53a5/vae_decoder/model.fp16.onnx",
+          "mirrors": [
+            "https://github.com/dskmusic/imagenai/releases/download/models-v1/sdxs-fp16.vae_decoder.onnx"
+          ]
+        },
+        {
+          "name": "vae_encoder.onnx",
+          "size": 136760154,
+          "sha256": "268d4398021d7bc91e91c94e4835cc5ffa471155db1b722d0a43f6d1a4f822fd",
+          "url": "https://huggingface.co/TheyCallMeHex/LCM-Dreamshaper-V7-ONNX/resolve/4029a217f9cdc0437f395738d3ab686bb910ceea/vae_encoder/model.onnx",
+          "mirrors": [
+            "https://github.com/dskmusic/imagenai/releases/download/models-v1/sdxs.vae_encoder.onnx"
+          ]
+        },
+        {
+          "name": "vae_full.onnx",
+          "size": 198078038,
+          "sha256": "ec5298d7bfa592d492d36b42d17f794fcdb9175e2aac366956d40f3f38d13ca1",
+          "url": "https://huggingface.co/TheyCallMeHex/LCM-Dreamshaper-V7-ONNX/resolve/4029a217f9cdc0437f395738d3ab686bb910ceea/vae_decoder/model.onnx",
+          "mirrors": [
+            "https://github.com/dskmusic/imagenai/releases/download/models-v1/sdxs.vae_full.onnx"
+          ]
+        }
+      ]
+    },
+    {
       "id": "migan",
       "group": "inpaint",
       "tier": "light",
@@ -122,6 +179,96 @@
         }
       ],
       "minRamGb": 4
+    },
+    {
+      "id": "u2netp",
+      "group": "bg",
+      "tier": "light",
+      "name": "U²-Netp",
+      "license": "Apache-2.0",
+      "files": [
+        {
+          "name": "u2netp.onnx",
+          "size": 4574861,
+          "sha256": "309c8469258dda742793dce0ebea8e6dd393174f89934733ecc8b14c76f4ddd8",
+          "url": "https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx",
+          "mirrors": [
+            "https://github.com/dskmusic/imagenai/releases/download/models-v1/u2netp.u2netp.onnx"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "isnet",
+      "group": "bg",
+      "tier": "quality",
+      "name": "IS-Net",
+      "license": "Apache-2.0",
+      "files": [
+        {
+          "name": "isnet-general-use.onnx",
+          "size": 178648008,
+          "sha256": "60920e99c45464f2ba57bee2ad08c919a52bbf852739e96947fbb4358c0d964a",
+          "url": "https://github.com/danielgatis/rembg/releases/download/v0.0.0/isnet-general-use.onnx",
+          "mirrors": [
+            "https://github.com/dskmusic/imagenai/releases/download/models-v1/isnet.isnet-general-use.onnx"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ppocr_det",
+      "group": "text",
+      "tier": "light",
+      "name": "PP-OCRv3 det",
+      "license": "Apache-2.0",
+      "files": [
+        {
+          "name": "ppocr_v3_det.onnx",
+          "size": 2429873,
+          "sha256": "ee40e80071ba3a320d4efda75f3e22047a7d049e9bf7bcaaf9daea23fc21b935",
+          "url": "https://huggingface.co/monkt/paddleocr-onnx/resolve/7b02d0a30a07ba2b92ad1ff5a8941ae2c633de65/detection/v3/det.onnx",
+          "mirrors": [
+            "https://github.com/dskmusic/imagenai/releases/download/models-v1/ppocr_det.ppocr_v3_det.onnx"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "yolox_nano",
+      "group": "objects",
+      "tier": "light",
+      "name": "YOLOX-nano",
+      "license": "Apache-2.0",
+      "files": [
+        {
+          "name": "yolox_nano.onnx",
+          "size": 3659407,
+          "sha256": "c789161ed43c8269fcd4e67c67eeeb4e80c622da2eb296a20bc6007bd18a0b7d",
+          "url": "https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/yolox_nano.onnx",
+          "mirrors": [
+            "https://github.com/dskmusic/imagenai/releases/download/models-v1/yolox_nano.yolox_nano.onnx"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "yolox_tiny",
+      "group": "objects",
+      "tier": "balanced",
+      "name": "YOLOX-tiny",
+      "license": "Apache-2.0",
+      "files": [
+        {
+          "name": "yolox_tiny.onnx",
+          "size": 20219662,
+          "sha256": "427cc366d34e27ff7a03e2899b5e3671425c262ea2291f88bb942bc1cc70b0f7",
+          "url": "https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/yolox_tiny.onnx",
+          "mirrors": [
+            "https://github.com/dskmusic/imagenai/releases/download/models-v1/yolox_tiny.yolox_tiny.onnx"
+          ]
+        }
+      ]
     },
     {
       "id": "faceswap",

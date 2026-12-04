@@ -93,6 +93,8 @@ fun ArchiveScreen(vm: CreateViewModel, nav: Nav) {
     var viewing by remember { mutableStateOf<Int?>(null) }
     var target by remember { mutableStateOf<GenResult?>(null) }
     var saveDialog by remember { mutableStateOf(false) }
+    var confirmDel by remember { mutableStateOf<List<GenEntry>?>(null) }
+    var delFromSel by remember { mutableStateOf(false) }
     val doSave = rememberSaveAction { o -> vm.save(o, target) }
 
     val items by remember {
@@ -140,11 +142,12 @@ fun ArchiveScreen(vm: CreateViewModel, nav: Nav) {
             onSave = { r -> target = r; saveDialog = true },
             onReuse = { r -> viewing = null; vm.load(r.entry); nav.push(Screen.Create) },
             onRename = { e, n -> vm.rename(e, n) },
-            onDelete = { e -> vm.delete(e) },
+            onDelete = { e -> delFromSel = false; confirmDel = listOf(e) },
             onUndo = { vm.undoDelete() },
             onClose = { viewing = null },
         )
     }
+    ConfirmDeleteImages(confirmDel, { confirmDel = null }) { es -> confirmDel = null; if (delFromSel) exitSel(); vm.delete(es) }
     if (saveDialog) SaveDialog(512, 512, { saveDialog = false }) { o -> saveDialog = false; doSave(o) }
 
 
@@ -164,7 +167,7 @@ fun ArchiveScreen(vm: CreateViewModel, nav: Nav) {
                         IconButton({ if (sel.size == items.size) sel.clear() else { sel.clear(); sel.addAll(items.map { it.id }) } }) { Icon(Icons.Default.SelectAll, stringResource(R.string.archive_select_all)) }
                         IconButton({ saveSel() }, enabled = sel.isNotEmpty()) { Icon(Icons.Default.Save, stringResource(R.string.save)) }
                         IconButton({ shareSel() }, enabled = sel.isNotEmpty()) { Icon(Icons.Default.Share, stringResource(R.string.share)) }
-                        IconButton({ val es = hist.items.filter { it.id in sel }; exitSel(); vm.delete(es) }, enabled = sel.isNotEmpty()) { Icon(Icons.Default.Delete, stringResource(R.string.delete)) }
+                        IconButton({ delFromSel = true; confirmDel = hist.items.filter { it.id in sel } }, enabled = sel.isNotEmpty()) { Icon(Icons.Default.Delete, stringResource(R.string.delete)) }
                     } else {
                         Box {
                             IconButton({ sortMenu = true }) { Icon(Icons.Default.SwapVert, stringResource(R.string.archive_sort)) }

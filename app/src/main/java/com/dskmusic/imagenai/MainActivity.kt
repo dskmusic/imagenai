@@ -1,5 +1,17 @@
 package com.dskmusic.imagenai
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.Alignment
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Face
+import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.ContentCut
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -67,6 +79,7 @@ class MainActivity : ComponentActivity() {
     private val vm: EditorViewModel by viewModels()
     private val snapshot by lazy { java.io.File(cacheDir, "session.png") }
     private val maskFile by lazy { java.io.File(cacheDir, "session.mask") }
+    private val cleanFile by lazy { java.io.File(cacheDir, "session.clean") }
 
     /** Aplica el idioma elegido en Ajustes (automático = el del sistema). */
     override fun attachBaseContext(base: android.content.Context) {
@@ -90,6 +103,7 @@ class MainActivity : ComponentActivity() {
         // El sistema mató el proceso en segundo plano: se reabre la última imagen de trabajo.
         else if (vm.work == null && snapshot.exists()) {
             pendingMask = runCatching { if (maskFile.isFile) java.util.zip.InflaterInputStream(maskFile.inputStream()).use { it.readBytes() } else null }.getOrNull()
+            restoring = true; pendingClean = cleanFile.exists()
             incoming.value = Uri.fromFile(snapshot)
         }
         setContent { ImagenAITheme { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Box(Modifier.fillMaxSize().imePadding()) { Root(incoming) } } } }
@@ -102,8 +116,9 @@ class MainActivity : ComponentActivity() {
         super.onStop()
         ImagenAIApp.visible = false
         val w = vm.work
-        if (w == null) snapshot.delete()
+        if (w == null) { snapshot.delete(); cleanFile.delete() }
         else {
+            runCatching { if (vm.clean) cleanFile.writeText("1") else cleanFile.delete() }
             val m = vm.mask?.let { com.dskmusic.imagenai.ai.MaskOps.toBytes(it) }?.takeIf { b -> b.any { it.toInt() != 0 } }
             Thread {
                 runCatching { snapshot.outputStream().use { w.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
@@ -134,6 +149,9 @@ class MainActivity : ComponentActivity() {
 
 /** Selección recuperada tras morir el proceso; la consume el primer vm.open. */
 private var pendingMask: ByteArray? = null
+/** La imagen que llega es la sesión recuperada tras morir el proceso: va directa al editor, sin preguntar el destino. */
+private var restoring = false
+private var pendingClean = false
 
 @Composable
 private fun Root(incoming: androidx.compose.runtime.MutableState<Uri?>) {
@@ -144,14 +162,52 @@ private fun Root(incoming: androidx.compose.runtime.MutableState<Uri?>) {
     val leave = { vm.close(); nav.home() }
     val requestLeave = { if (vm.history.dirty) leaveDlg = true else leave() }
 
-    // Imagen que llega de otra app: se abre en el editor.
+    // Imagen que llega de otra app (Compartir / Abrir con / Editar): se pregunta a dónde ir (o se usa el destino recordado en Ajustes).
+    var pendingUri by remember { mutableStateOf<Uri?>(null) }
+    var facesUri by remember { mutableStateOf<Uri?>(null) }
+    fun route(uri: Uri, choice: String) {
+        if (nav.current == Screen.Editor) vm.close()
+        if (choice == "faces") { facesUri = uri; nav.home(); nav.push(Screen.Faces); return }
+        vm.open(uri, pendingMask.also { pendingMask = null }, clean = choice == "clean")
+        if (nav.current != Screen.Editor) { nav.home(); nav.push(Screen.Editor) }
+    }
     incoming.value?.let { uri ->
         androidx.compose.runtime.LaunchedEffect(uri) {
             incoming.value = null
-            if (nav.current == Screen.Editor) vm.close()
-            vm.open(uri, pendingMask.also { pendingMask = null })
-            if (nav.current != Screen.Editor) { nav.home(); nav.push(Screen.Editor) }
+            val saved = ImagenAIApp.prefs.intentChoice
+            if (restoring) { restoring = false; route(uri, if (pendingClean) "clean" else "edit"); pendingClean = false }
+            else if (saved.isNotEmpty()) route(uri, saved)
+            else pendingUri = uri
         }
+    }
+    pendingUri?.let { uri ->
+        var keep by remember(uri) { mutableStateOf(false) }
+        val pick = { choice: String -> if (keep) ImagenAIApp.prefs.intentChoice = choice; pendingUri = null; route(uri, choice) }
+        AlertDialog(
+            onDismissRequest = { pendingUri = null },
+            title = { Text(stringResource(R.string.intent_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (nav.current == Screen.Editor && vm.history.dirty) Text(stringResource(R.string.intent_discard), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    listOf(
+                        Triple("faces", R.string.home_faces, Icons.Default.Face),
+                        Triple("edit", R.string.home_edit, Icons.Default.PhotoLibrary),
+                        Triple("clean", R.string.home_clean, Icons.Default.ContentCut),
+                    ).forEach { (k, label, icon) ->
+                        androidx.compose.material3.OutlinedButton({ pick(k) }, Modifier.fillMaxWidth()) {
+                            androidx.compose.material3.Icon(icon, null, Modifier.size(20.dp))
+                            Text(stringResource(label), Modifier.padding(start = 10.dp).weight(1f), maxLines = 1)
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth().clickable { keep = !keep }, verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.Checkbox(keep, { keep = it })
+                        Text(stringResource(R.string.intent_remember), style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton({ pendingUri = null }) { Text(stringResource(R.string.cancel)) } },
+        )
     }
 
     if (leaveDlg) {
@@ -220,7 +276,7 @@ private fun Root(incoming: androidx.compose.runtime.MutableState<Uri?>) {
             Screen.Help -> HelpScreen(nav)
             Screen.Models -> ModelsScreen(nav)
             Screen.Create -> CreateScreen(createVm, vm, nav)
-            Screen.Faces -> com.dskmusic.imagenai.ui.FacesScreen(nav)
+            Screen.Faces -> com.dskmusic.imagenai.ui.FacesScreen(nav, facesUri) { facesUri = null }
             Screen.FaceManager -> com.dskmusic.imagenai.ui.FaceManagerScreen(nav)
             Screen.Archive -> com.dskmusic.imagenai.ui.ArchiveScreen(createVm, nav)
             Screen.Tutorial -> TutorialScreen(onDone = {

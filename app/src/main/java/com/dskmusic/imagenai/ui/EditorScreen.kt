@@ -104,6 +104,8 @@ fun EditorScreen(vm: EditorViewModel, nav: Nav, onExit: () -> Unit) {
     }
     var saveDialog by remember { mutableStateOf(false) }
     val doSave = rememberSaveAction { vm.save(it) }
+    val bgPicker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) vm.setBgImage(uri) }
+    val pickBg = { bgPicker.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) }
     if (saveDialog) SaveDialog(vm.imgW, vm.imgH, { saveDialog = false }) { o -> saveDialog = false; doSave(o) }
     vm.needGroup?.let { g -> NeedModelDialog(g, { vm.needGroup = null; vm.cancelPending() }, { vm.needGroup = null; vm.cancelPending(); nav.push(Screen.Models) }, { vm.needGroup = null; vm.resumePending() }) }
 
@@ -129,14 +131,14 @@ fun EditorScreen(vm: EditorViewModel, nav: Nav, onExit: () -> Unit) {
             } else if (landscape) {
                 Row(Modifier.fillMaxSize()) {
                     CanvasArea(vm, vt, scope, toastShown, Modifier.weight(1f).fillMaxHeight())
-                    Panel(vm, Modifier.width(340.dp).fillMaxHeight())
+                    Panel(vm, pickBg, Modifier.width(340.dp).fillMaxHeight())
                 }
             } else {
                 Column(Modifier.fillMaxSize()) {
                     // Con el teclado abierto el panel ocupa todo el espacio libre (el lienzo se oculta) para que el cuadro de texto se vea.
                     val kb = androidx.compose.foundation.layout.WindowInsets.isImeVisible
                     if (!kb) CanvasArea(vm, vt, scope, toastShown, Modifier.weight(1f).fillMaxWidth())
-                    Panel(vm, if (kb) Modifier.fillMaxWidth().weight(1f) else Modifier.fillMaxWidth().heightIn(max = 300.dp))
+                    Panel(vm, pickBg, if (kb) Modifier.fillMaxWidth().weight(1f) else Modifier.fillMaxWidth().heightIn(max = 300.dp))
                 }
             }
         }

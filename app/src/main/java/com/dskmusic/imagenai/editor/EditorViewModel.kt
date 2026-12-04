@@ -26,6 +26,10 @@ import com.dskmusic.imagenai.BusyService
 import com.dskmusic.imagenai.ImagenAIApp
 import com.dskmusic.imagenai.R
 import com.dskmusic.imagenai.ai.Catalog
+import com.dskmusic.imagenai.ai.DetBox
+import com.dskmusic.imagenai.ai.Matting
+import com.dskmusic.imagenai.ai.ObjDet
+import com.dskmusic.imagenai.ai.TextDet
 import com.dskmusic.imagenai.ai.Diffusion
 import com.dskmusic.imagenai.ai.DiffusionFiles
 import com.dskmusic.imagenai.ai.Extend
@@ -53,12 +57,15 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 /** Rellenar (máscara + prompt opcional) o Ampliar el lienzo. */
-enum class Mode { FILL, EXTEND }
+/** Rellenar (máscara + prompt opcional), Ampliar el lienzo o Quitar fondo (solo en "Borrar y recortar"). */
+enum class Mode { FILL, EXTEND, BG }
 
 /** [draws]: un dedo dibuja; [taps]: un toque actúa (un dedo desplaza); HAND: un dedo desplaza. */
 enum class Tool(val draws: Boolean = false, val taps: Boolean = false) {
     HAND, BRUSH(draws = true), ERASER(draws = true), LASSO(draws = true), RECT(draws = true),
     REVERT(draws = true), TAP(taps = true),
+    // Borrar y recortar: pinceles del recorte (restaurar / borrar fondo) y detección automática de texto y objetos.
+    RESTORE(draws = true), ERASE_BG(draws = true), TEXT(taps = true), OBJECTS(taps = true),
 }
 
 /** Mensaje para el usuario (recurso + argumento opcional); [id] distingue repeticiones. */
@@ -113,8 +120,14 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     var hardness by mutableFloatStateOf(0.7f)
     var brushPreview by mutableStateOf(false)             // se está moviendo el slider de tamaño/dureza
     var expandPx by mutableIntStateOf(8)
+    /** Estamos en la sección "Borrar y recortar": el relleno nunca es generativo (sin prompt) y el panel es el de limpieza. */
+    var clean by mutableStateOf(false); private set
+
     fun selectTool(t: Tool) {
-        if (t != tool) samDone()
+        if (t != tool) {
+            samDone()
+            if ((t == Tool.TEXT && boxesKind != Tool.TEXT) || (t == Tool.OBJECTS && boxesKind != Tool.OBJECTS) || !(t == Tool.TEXT || t == Tool.OBJECTS)) clearBoxes()
+        }
         tool = t
     }
 
@@ -126,7 +139,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
 
     fun switchMode(m: Mode) {
         if (m == mode) return
-        samDone()
+        samDone(); clearBoxes()
         mode = m
         tool = if (m == Mode.FILL) Tool.BRUSH else Tool.HAND
     }
@@ -174,17 +187,19 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     private var backup: Bitmap? = null
     private var last: Offset? = null
     private val maskHist = SnapStack()
+    private val matteHist = SnapStack()
+    private fun histFor() = if (tool == Tool.RESTORE || tool == Tool.ERASE_BG) matteHist else maskHist
     private fun snap(b: Bitmap?, h: SnapStack) { if (b != null) h.push(b.copy(Bitmap.Config.ALPHA_8, true)) }
 
     /** Trazo temporal de Restaurar (devuelve píxeles de [original]); se vuelca a la imagen al soltar. */
     var revMask: Bitmap? = null; private set
-    private fun strokeTarget(): Bitmap? = if (tool == Tool.REVERT) revMask else mask
-    private fun touch() { maskRev++ }
+    private fun strokeTarget(): Bitmap? = when (tool) { Tool.RESTORE, Tool.ERASE_BG -> matte; Tool.REVERT -> revMask; else -> mask }
+    private fun touch() { if (tool == Tool.RESTORE || tool == Tool.ERASE_BG) matteRev++ else maskRev++ }
 
     private fun brushPaint(size: Float): Paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
         strokeWidth = size; color = 0xFFFFFFFF.toInt()
-        if (tool == Tool.ERASER) xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
+        if (tool == Tool.ERASER || tool == Tool.ERASE_BG) xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
         if (hardness < 0.97f) maskFilter = BlurMaskFilter(max(0.6f, size / 2f * (1f - hardness)), BlurMaskFilter.Blur.NORMAL)
     }
 
@@ -230,7 +245,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             else -> {}
         }
         lasso.clear(); rectA = null; rectB = null; last = null
-        if (tool == Tool.REVERT) { commitRevert(); backup?.recycle() } else backup?.let { maskHist.push(it) }
+        if (tool == Tool.REVERT) { commitRevert(); backup?.recycle() } else backup?.let { histFor().push(it) }
         backup = null
     }
 
@@ -246,7 +261,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     fun dot(p: Offset, sizePx: Float) {
         if (strokeTarget() == null || tool == Tool.LASSO || tool == Tool.RECT) return
         if (tool == Tool.REVERT) { strokeDot(p, sizePx); commitRevert(); return }
-        snap(strokeTarget(), maskHist)
+        snap(strokeTarget(), histFor())
         strokeDot(p, sizePx)
         backup?.recycle(); backup = null; last = null
     }
@@ -314,12 +329,12 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ---- abrir / cerrar ----
-    fun open(uri: Uri, restoreMask: ByteArray? = null) {
+    fun open(uri: Uri, restoreMask: ByteArray? = null, clean: Boolean = false) {
         loading = true
         viewModelScope.launch {
             try {
                 val bmp = withContext(Dispatchers.IO) { ImageIO.decode(ctx, uri) }
-                setImage(bmp, null)
+                setImage(bmp, null, clean)
                 // Tras morir el proceso: la selección guardada vuelve si las dimensiones coinciden.
                 val m = mask
                 if (restoreMask != null && m != null && restoreMask.size == m.width * m.height) { MaskOps.writeTo(m, restoreMask); maskRev++ }
@@ -338,7 +353,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         setImage(b, m)
     }
 
-    private fun setImage(bmp: Bitmap, m: GenMeta?) {
+    private fun setImage(bmp: Bitmap, m: GenMeta?, cleanMode: Boolean = false) {
         cancelAi()
         Ort.releaseAll()
         original?.recycle()
@@ -348,6 +363,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         mask = MaskOps.newMask(bmp.width, bmp.height); revMask = MaskOps.newMask(bmp.width, bmp.height)
         history.clear(); maskHist.clear(); sam.invalidate(); samPoints.clear(); samBase = null
         mode = Mode.FILL; tool = Tool.BRUSH; comparing = false; toolsHinted = false
+        clean = cleanMode; matte = null; matteHist.clear(); matteRev++; clearBoxes(); bg = BgSettings(); edgeShift = 0; edgeFeather = 0
         rev++; maskRev++
     }
 
@@ -366,6 +382,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         cancelAi()
         Ort.releaseAll(); sam.invalidate()
         work = null; original?.recycle(); original = null; mask = null; revMask = null; meta = null
+        matte = null; matteHist.clear(); clearBoxes(); clean = false
         history.clear(); maskHist.clear(); samPoints.clear()
         System.gc()
     }
@@ -375,12 +392,14 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     // ---- deshacer ----
     /** Deshacer/rehacer actúa sobre la selección y, agotada ésta, sobre la imagen. */
     private val onMask get() = mode == Mode.FILL && tool != Tool.REVERT   // con Restaurar, deshacer va al historial de la imagen
-    val canUndo: Boolean get() = (onMask && maskHist.canUndo) || history.canUndo
-    val canRedo: Boolean get() = (onMask && maskHist.canRedo) || history.canRedo
+    private val onMatte get() = matteRev >= 0 && mode == Mode.BG && matte != null
+    val canUndo: Boolean get() = if (onMatte) matteHist.canUndo else (onMask && maskHist.canUndo) || history.canUndo
+    val canRedo: Boolean get() = if (onMatte) matteHist.canRedo else (onMask && maskHist.canRedo) || history.canRedo
 
     fun undo() {
         if (busyRes != null) return
-        val m = mask
+        val m = mask; val mt = matte
+        if (onMatte && mt != null) { matteHist.undo(mt); matteRev++; return }
         if (onMask && maskHist.canUndo && m != null) { maskHist.undo(m); maskRev++; samDone(); return }
         val w = work ?: return
         val canvasPatch = history.lastIsCanvas(undo = true)
@@ -391,7 +410,8 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
 
     fun redo() {
         if (busyRes != null) return
-        val m = mask
+        val m = mask; val mt = matte
+        if (onMatte && mt != null) { matteHist.redo(mt); matteRev++; return }
         if (onMask && maskHist.canRedo && m != null) { maskHist.redo(m); maskRev++; samDone(); return }
         val w = work ?: return
         val canvasPatch = history.lastIsCanvas(undo = false)
@@ -399,7 +419,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         if (canvasPatch != null) { origX = origX * canvasPatch.scale + canvasPatch.ox; origY = origY * canvasPatch.scale + canvasPatch.oy; origScale *= canvasPatch.scale }
         afterEdit()
     }
-    private fun afterEdit() { rev++; sam.invalidate(); samPoints.clear(); samBase = null }
+    private fun afterEdit() { rev++; sam.invalidate(); samPoints.clear(); samBase = null; clearBoxes() }
 
     // ---- IA: infraestructura ----
     fun cancelAi() { Ort.cancelActive(); job?.cancel() }
@@ -467,7 +487,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         if (p != null && w != null) {
             val res = history.apply(w, p)
             if (p.canvas) { origX = origX * p.scale + p.ox; origY = origY * p.scale + p.oy; origScale *= p.scale; ext = Extend(0, 0, 0, 0) }
-            replaceWork(res); rev++; sam.invalidate(); samPoints.clear(); samBase = null
+            replaceWork(res); rev++; sam.invalidate(); samPoints.clear(); samBase = null; clearBoxes()
         }
     }
 
@@ -479,10 +499,10 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     fun fill() {
         val w = work ?: return; val m = mask ?: return
         if (busyRes != null) return
-        val generative = prompt.isNotBlank()
+        val generative = !clean && prompt.isNotBlank()   // en "Borrar y recortar" nunca se genera: siempre MI-GAN/LaMa
         if (generative && PromptFilter.blocked(prompt)) { say(R.string.err_prompt_blocked); return }
         val def = need(if (generative) Catalog.GEN else Catalog.INPAINT) { fill() } ?: return
-        val p = prompt.trim(); prefs.fillPrompt = prompt
+        val p = prompt.trim(); if (!clean) prefs.fillPrompt = prompt
         val sd = if (generative) nextSeed() else 0L
         runAi(if (generative) R.string.busy_gen_fill else R.string.busy_inpaint) {
             var bytes = MaskOps.toBytes(m)
@@ -625,7 +645,161 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     /** Da por buena la selección de SAM (queda en la máscara). */
     fun samDone() { samGen++; samPoints.clear(); samBase = null }
 
-    fun onTap(p: Offset) { if (tool == Tool.TAP) samTap(p) }
+    fun onTap(p: Offset) {
+        when (tool) {
+            Tool.TAP -> samTap(p)
+            Tool.TEXT, Tool.OBJECTS -> toggleBoxAt(p)
+            else -> {}
+        }
+    }
+
+    // ---- Detectar texto y objetos (Borrar y recortar) ----
+    val boxes = mutableStateListOf<DetBox>()
+    var boxesKind by mutableStateOf<Tool?>(null); private set
+    private fun clearBoxes() { boxes.clear(); boxesKind = null }
+
+    fun detectText() {
+        val w = work ?: return
+        val def = need(Catalog.TEXT) { detectText() } ?: return
+        runAi(R.string.busy_text) {
+            val r = TextDet.run(w, def, models.path(def), prefs.accel)
+            coroutineContext.ensureActive()
+            withContext(Dispatchers.Main) { boxes.clear(); boxes += r; boxesKind = Tool.TEXT; if (r.isEmpty()) say(R.string.err_no_text) }
+        }
+    }
+
+    fun detectObjects() {
+        val w = work ?: return
+        val def = need(Catalog.OBJECTS) { detectObjects() } ?: return
+        runAi(R.string.busy_objects) {
+            val r = ObjDet.run(w, def, models.path(def), prefs.accel)
+            coroutineContext.ensureActive()
+            withContext(Dispatchers.Main) { boxes.clear(); boxes += r; boxesKind = Tool.OBJECTS; if (r.isEmpty()) say(R.string.err_no_objects) }
+        }
+    }
+
+    /** Alterna la selección del recuadro bajo el punto (el más pequeño que lo contiene). */
+    private fun toggleBoxAt(p: Offset) {
+        val i = boxes.indices.filter { boxes[it].rect.contains(p.x, p.y) }.minByOrNull { boxes[it].rect.width() * boxes[it].rect.height() } ?: return
+        boxes[i] = boxes[i].copy(selected = !boxes[i].selected)
+    }
+
+    fun setAllBoxes(sel: Boolean) { for (i in boxes.indices) boxes[i] = boxes[i].copy(selected = sel) }
+
+    /** Pasa los recuadros elegidos a la selección (con MobileSAM si son objetos y hay modelo) y, opcionalmente, borra rellenando (MI-GAN/LaMa). */
+    fun boxesToMask(thenRemove: Boolean) {
+        val w = work ?: return; val m = mask ?: return
+        val sel = boxes.filter { it.selected }
+        if (sel.isEmpty()) { say(R.string.err_no_box); return }
+        val kind = boxesKind
+        val samDef = if (kind == Tool.OBJECTS) models.selected(Catalog.SAM)?.takeIf { models.isReady(it.id) } else null
+        val fillRect = { r: RectF, pad: Float ->
+            Canvas(m).drawRect(RectF(r.left - pad, r.top - pad, r.right + pad, r.bottom + pad), Paint().apply { color = 0xFFFFFFFF.toInt() })
+        }
+        if (samDef == null) {
+            snap(m, maskHist)
+            sel.forEach { fillRect(it.rect, if (kind == Tool.TEXT) 2f else 0f) }
+            maskRev++; clearBoxes()
+            if (kind == Tool.OBJECTS) say(R.string.hint_boxes_rect)
+            if (thenRemove) fill()
+            return
+        }
+        runAi(R.string.busy_sam) {
+            if (!sam.ready) { sam.encode(w, models.path(samDef, 0), prefs.accel); progress = 0.5f }
+            val bytes = MaskOps.toBytes(m)
+            for (b in sel) {
+                coroutineContext.ensureActive()
+                val r = sam.decode(emptyList(), b.rect, models.path(samDef, 1), prefs.accel)
+                for (i in bytes.indices) if ((r[i].toInt() and 255) > 127) bytes[i] = 255.toByte()
+            }
+            snap(m, maskHist)
+            MaskOps.writeTo(m, bytes)
+            withContext(Dispatchers.Main) { maskRev++; clearBoxes() }
+            // El relleno es otra tarea de IA: se lanza cuando esta ya terminó (si no, el candado de modelos la rechazaría).
+            if (thenRemove) coroutineContext[Job]?.invokeOnCompletion { if (it == null) viewModelScope.launch(Dispatchers.Main) { fill() } }
+        }
+    }
+
+    // ---- Quitar fondo ----
+    var matte: Bitmap? = null; private set
+    var matteRev by mutableIntStateOf(0); private set
+    var bg by mutableStateOf(BgSettings())
+    var edgeShift by mutableIntStateOf(0)
+    var edgeFeather by mutableIntStateOf(0)
+    private var blurCache: Triple<Int, Int, Bitmap>? = null
+
+    fun removeBackground() {
+        val w = work ?: return
+        val def = need(Catalog.BG) { removeBackground() } ?: return
+        runAi(R.string.busy_bg) {
+            val bytes = Matting.run(w, def, models.path(def), prefs.accel) { progress = it }
+            coroutineContext.ensureActive()
+            withContext(Dispatchers.Main) { matte = MaskOps.fromBytes(bytes, w.width, w.height); matteHist.clear(); matteRev++; tool = Tool.RESTORE }
+        }
+    }
+
+    /** Usa la selección (p. ej. la de "Tocar objeto") como sujeto. */
+    fun matteFromSelection() {
+        val m = mask ?: return; val w = work ?: return
+        val b = MaskOps.toBytes(m)
+        if (MaskOps.isEmpty(b, 127)) { say(R.string.err_no_mask); return }
+        matte = MaskOps.fromBytes(b, w.width, w.height); matteHist.clear(); matteRev++; tool = Tool.RESTORE
+    }
+
+    fun invertMatte() { val m = matte ?: return; snap(m, matteHist); MaskOps.writeTo(m, MaskOps.invert(MaskOps.toBytes(m))); matteRev++ }
+
+    fun applyEdge() {
+        val m = matte ?: return
+        if (edgeShift == 0 && edgeFeather == 0) return
+        val s = edgeShift; val f = edgeFeather
+        snap(m, matteHist)
+        bgJob {
+            var b = MaskOps.toBytes(m)
+            if (s != 0) b = MaskOps.grow(b, m.width, m.height, s)
+            if (f > 0) b = MaskOps.boxBlur(MaskOps.boxBlur(b, m.width, m.height, f), m.width, m.height, f)
+            MaskOps.writeTo(m, b); matteRev++
+            withContext(Dispatchers.Main) { edgeShift = 0; edgeFeather = 0 }
+        }
+    }
+
+    fun discardMatte() { matte = null; matteHist.clear(); matteRev++ }
+
+    fun setBgImage(uri: Uri) {
+        viewModelScope.launch {
+            try {
+                val b = withContext(Dispatchers.IO) { ImageIO.decode(ctx, uri) }
+                bg = bg.copy(kind = 4, image = b)
+            } catch (e: Throwable) { say(R.string.err_decode) }
+        }
+    }
+
+    /** Versión reducida de la imagen para el fondo desenfocado (en caché por nivel y revisión). */
+    fun blurPreview(level: Int): Bitmap? {
+        val w = work ?: return null
+        val c = blurCache
+        if (c != null && c.first == level && c.second == rev) return c.third
+        val b = BgCompose.blurred(w, level)
+        blurCache = Triple(level, rev, b)
+        return b
+    }
+
+    fun applyBackground() {
+        val w = work ?: return; val mt = matte ?: return
+        if (busyRes != null) return
+        busyRes = R.string.busy_apply; progress = 0f
+        BusyService.start(ctx, R.string.busy_apply)
+        job = viewModelScope.launch(Dispatchers.Default) {
+            try {
+                val after = BgCompose.render(w, mt, bg)
+                val before = w.copy(Bitmap.Config.ARGB_8888, false)
+                commit(Patch(Rect(0, 0, w.width, w.height), before, after))
+                withContext(Dispatchers.Main) { matte = null; matteHist.clear(); matteRev++; tool = Tool.HAND }
+            } catch (e: OutOfMemoryError) { say(R.string.err_memory)
+            } catch (e: Throwable) { android.util.Log.e("ImagenAI", "apply bg failed", e); say(R.string.err_ai)
+            } finally { withContext(NonCancellable + Dispatchers.Main) { busyRes = null; BusyService.stop(ctx) } }
+        }
+    }
+
 
     // ---- Guardar / compartir ----
     private fun metaMap(): Map<String, String>? = if (prefs.saveMeta) (meta?.toMap() ?: linkedMapOf("Software" to "ImagenAI by DSK")) else null

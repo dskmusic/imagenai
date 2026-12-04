@@ -78,7 +78,9 @@ object Diffusion {
         val s = Ort.session("unet", f.unet, f.unet, accel)
         val cond = if (f.condDim > 0) guidanceEmbedding(f.guidance - 1f, f.condDim) else null
         return Ort.floats(x, 1, 4, lh.toLong(), lw.toLong()).use { tz ->
-            Ort.longs(longArrayOf(t.toLong()), 1).use { tt ->
+            // El UNet fp16 (blinkfy) pide el timestep como float32; el fp32 y el LCM, como int64.
+            val tsFloat = (s.inputInfo["timestep"]?.info as? ai.onnxruntime.TensorInfo)?.type == ai.onnxruntime.OnnxJavaType.FLOAT
+            (if (tsFloat) Ort.floats(floatArrayOf(t.toFloat()), 1) else Ort.longs(longArrayOf(t.toLong()), 1)).use { tt ->
                 Ort.floats(emb, 1, 77, f.embedDim.toLong()).use { te ->
                     val inputs = mutableMapOf("sample" to tz, "timestep" to tt, "encoder_hidden_states" to te)
                     val tc = cond?.let { Ort.floats(it, 1, f.condDim.toLong()) }
@@ -106,6 +108,10 @@ object Diffusion {
     /** Un paso del UNet: devuelve el latente x0 estimado a partir de [zt] (= ruido puro o mezcla con el latente conocido). */
     fun x0(zt: FloatArray, emb: FloatArray, f: DiffusionFiles, accel: Boolean, lw: Int = LAT, lh: Int = LAT): FloatArray = timed("unet") {
         val eps = predictEps(zt, 999, emb, f, accel, lw, lh)
+        // Diagnóstico (logcat, etiqueta ImagenAI): un ruido sano ronda ±4; NaN o valores enormes = el UNet devuelve basura.
+        var lo = Float.MAX_VALUE; var hi = -Float.MAX_VALUE; var bad = 0
+        for (v in eps) { if (v.isNaN() || v.isInfinite()) bad++ else { if (v < lo) lo = v; if (v > hi) hi = v } }
+        android.util.Log.i(TAG, "unet eps min=$lo max=$hi nan/inf=$bad")
         FloatArray(zt.size) { (zt[it] - S1 * eps[it]) / S0 }
     }
 

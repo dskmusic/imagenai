@@ -37,6 +37,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.dskmusic.imagenai.ImagenAIApp
+import com.dskmusic.imagenai.editor.BgCompose
 import com.dskmusic.imagenai.editor.EditorViewModel
 import com.dskmusic.imagenai.editor.Mode
 import com.dskmusic.imagenai.editor.Tool
@@ -165,9 +166,14 @@ fun EditorCanvas(vm: EditorViewModel, vt: ViewTransform, modifier: Modifier = Mo
         nc.drawRect(dst, checker)
         if (vm.mode == Mode.EXTEND && !vm.comparing) nc.drawRect(dst, extTint)
         val orig = vm.original
+        val matte = vm.matte
         if (vm.comparing && orig != null) {
             val l = dst.left + (ox + vm.origX) * f; val t = dst.top + (oy + vm.origY) * f
             nc.drawBitmap(orig, null, RectF(l, t, l + orig.width * vm.origScale * f, t + orig.height * vm.origScale * f), imgPaint)
+        } else if (vm.mode == Mode.BG && matte != null) {
+            // Quitar fondo: vista previa del recorte sobre el fondo elegido (transparente = ajedrez).
+            val blur = if (vm.bg.kind == 3) vm.blurPreview(vm.bg.blur) else null
+            BgCompose.draw(nc, w, matte, dst, vm.bg, blur, smooth)
         } else {
             val l = dst.left + ox * f; val t = dst.top + oy * f
             nc.drawBitmap(w, null, RectF(l, t, l + w.width * f, t + w.height * f), imgPaint)
@@ -242,7 +248,7 @@ fun EditorCanvas(vm: EditorViewModel, vt: ViewTransform, modifier: Modifier = Mo
         Canvas(
             Modifier.fillMaxSize().graphicsLayer { scaleX = vt.scale; scaleY = vt.scale; translationX = vt.tx; translationY = vt.ty },
         ) {
-            val rev = vm.rev; val mrev = vm.maskRev; val hv = vm.history.version; val ev = vm.ext
+            val rev = vm.rev; val mrev = vm.maskRev; val trev = vm.matteRev; val hv = vm.history.version; val ev = vm.ext
             val w = vm.work ?: return@Canvas
             val vwi = vm.viewW; val vhi = vm.viewH
             val fit = min(size.width / vwi, size.height / vhi)
@@ -269,6 +275,13 @@ fun EditorCanvas(vm: EditorViewModel, vt: ViewTransform, modifier: Modifier = Mo
                     drawCircle(Color.White, 9.dp.toPx() / sc, c)
                     drawCircle(if (p.positive) Color(0xFF00E676) else Color(0xFFFF1744), 6.dp.toPx() / sc, c)
                 }
+                // Recuadros de texto / objetos detectados (rojo = elegido para borrar).
+                for (bx in vm.boxes) {
+                    val r = bx.rect
+                    val tl = px(Offset(r.left, r.top)); val sz = Size(r.width() * fit, r.height() * fit)
+                    drawRect(if (bx.selected) Color(0x55FF1744) else Color(0x2200B0FF), tl, sz)
+                    drawRect(if (bx.selected) Color(0xFFFF1744) else Color(0xFF00B0FF), tl, sz, style = Stroke(lw))
+                }
             }
         }
         // Cursor del pincel con su tamaño real a la escala actual y lupa de detalle (no se transforman con la capa).
@@ -283,7 +296,7 @@ fun EditorCanvas(vm: EditorViewModel, vt: ViewTransform, modifier: Modifier = Mo
             }
             val c = cursor ?: return@Canvas
             if (!vm.tool.draws) return@Canvas
-            val rev = vm.rev; val mrev = vm.maskRev   // redibuja la lupa al pintar
+            val rev = vm.rev; val mrev = vm.maskRev; val trev = vm.matteRev   // redibuja la lupa al pintar
             val brushLike = vm.tool != Tool.LASSO && vm.tool != Tool.RECT
             if (brushLike) {
                 drawCircle(Color.Black, cursorR + 1.dp.toPx(), c, style = Stroke(1.dp.toPx()))

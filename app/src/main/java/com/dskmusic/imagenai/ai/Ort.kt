@@ -30,6 +30,8 @@ object Ort {
     fun pin() { pins.incrementAndGet() }
     fun unpin() { pins.updateAndGet { (it - 1).coerceAtLeast(0) } }
 
+    private val noXnnpack = listOf("sdxs-fp16", "/u2netp/", "/isnet/", "/ppocr_det/", "/yolox_")
+
     private fun open(slot: String, path: String, accel: Boolean): OrtSession {
         val threads = Runtime.getRuntime().availableProcessors().coerceIn(2, 6)
         fun options(xnn: Boolean) = OrtSession.SessionOptions().also { o ->
@@ -41,7 +43,9 @@ object Ort {
             if (split) o.addConfigEntry("session.intra_op.allow_spinning", "0")
             if (xnn) o.addXnnpack(mapOf("intra_op_num_threads" to threads.toString()))
         }
-        if (accel) {
+        // Sin XNNPACK (solo CPU), en el Xiaomi 14T Pro con ORT 1.32 (04/12/2026): SDXS fp16 genera ruido; U²-Netp aborta (SIGABRT 'terminating') al crear la sesión.
+        // Los modelos de Borrar y recortar son pequeños: en CPU van de sobra. No reactivar sin probar en el móvil.
+        if (accel && noXnnpack.none { path.contains(it) }) {
             try {
                 return options(true).use { env.createSession(path, it) }
             } catch (_: Throwable) { /* sin XNNPACK: CPU */ }
