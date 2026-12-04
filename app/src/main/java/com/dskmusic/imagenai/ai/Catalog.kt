@@ -53,7 +53,7 @@ object Catalog {
     val groups = listOf(GEN, INPAINT, SAM, BG, TEXT, OBJECTS, FACES)
 
     /** Modelo por defecto de cada función (el más ligero). */
-    private val defaults = mapOf(GEN to "sdxs", INPAINT to "migan", SAM to "mobilesam", FACES to "faceswap", BG to "u2netp", TEXT to "ppocr_det", OBJECTS to "yolox_nano")
+    private val defaults = mapOf(GEN to "sdxs-fp16", INPAINT to "migan", SAM to "mobilesam", FACES to "faceswap", BG to "u2netp", TEXT to "ppocr_det", OBJECTS to "yolox_nano")
 
     fun load(ctx: Context): List<ModelDef> =
         Json { ignoreUnknownKeys = true }
