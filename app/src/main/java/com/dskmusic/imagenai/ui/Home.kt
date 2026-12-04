@@ -62,19 +62,20 @@ private fun HomeCard(
     wide: Boolean = false, busy: Boolean = false, primary: Boolean = false, onClick: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
-    val tint = if (primary) cs.onPrimary else cs.onSurfaceVariant
-    val textc = if (primary) cs.onPrimary else cs.onSurface
-    val subc = if (primary) cs.onPrimary.copy(alpha = 0.85f) else cs.onSurfaceVariant
+    // primaria: degradado de los contenedores del tema (oscuros en modo oscuro) con su color de texto: contraste legible en claro y oscuro
+    val tint = if (primary) cs.primary else cs.onSurfaceVariant
+    val textc = if (primary) cs.onPrimaryContainer else cs.onSurface
+    val subc = if (primary) cs.onPrimaryContainer.copy(alpha = 0.85f) else cs.onSurfaceVariant
     // Card(onClick) recorta el toque a la forma redondeada (con .clickable por fuera salía un rectángulo detrás de las esquinas).
     Card(
         onClick = onClick, enabled = !busy, shape = RoundedCornerShape(20.dp),
-        modifier = if (primary) modifier.background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(cs.primary, cs.tertiary)), RoundedCornerShape(20.dp)) else modifier,
+        modifier = if (primary) modifier.background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(cs.primaryContainer, cs.tertiaryContainer)), RoundedCornerShape(20.dp)) else modifier,
         colors = CardDefaults.cardColors(containerColor = if (primary) androidx.compose.ui.graphics.Color.Transparent else cs.surfaceVariant, disabledContainerColor = if (primary) androidx.compose.ui.graphics.Color.Transparent else cs.surfaceVariant),
     ) {
         val lead: @Composable () -> Unit = {
             if (busy) CircularProgressIndicator(Modifier.size(30.dp), strokeWidth = 3.dp)
-            else if (wide) Box(Modifier.size(52.dp).background(cs.onPrimary.copy(alpha = 0.2f), androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(30.dp), tint = tint) }
-            else Icon(icon, null, Modifier.size(44.dp), tint = tint)
+            else if (wide) Box(Modifier.size(52.dp).background(cs.primary.copy(alpha = 0.18f), androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(30.dp), tint = tint) }
+            else Icon(icon, null, Modifier.size(40.dp), tint = tint)
         }
         if (wide) Row(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             lead()
@@ -84,7 +85,7 @@ private fun HomeCard(
             }
         } else Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Top) {
             // iconos arriba, títulos de una línea y descripciones de 3 líneas: las 4 tarjetas quedan idénticas
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(14.dp))
             lead()
             Text(stringResource(title), Modifier.padding(top = 14.dp), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
             Text(stringResource(body), Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, minLines = 3, maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
@@ -113,14 +114,14 @@ fun HomeScreen(vm: EditorViewModel, nav: Nav) {
     // reserva su espacio (top 52 dp, bottom 40 dp) y las tarjetas se reparten el alto restante con weight, en cualquier pantalla.
     Box(Modifier.fillMaxSize().systemBarsPadding()) {
         Column(
-            Modifier.fillMaxSize().padding(start = 20.dp, end = 20.dp, top = 52.dp, bottom = 40.dp),
+            Modifier.fillMaxSize().padding(start = 20.dp, end = 20.dp, top = 52.dp, bottom = 48.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             AppLogo(56.dp)
             AppTitle(30.sp, Modifier.padding(top = 6.dp))
-            Text(stringResource(R.string.tagline), Modifier.padding(top = 2.dp, bottom = 12.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+            Text(stringResource(R.string.tagline), Modifier.padding(top = 2.dp, bottom = 28.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
             Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                HomeCard(Icons.Default.AutoAwesome, R.string.home_create, R.string.home_create_hint, Modifier.fillMaxWidth().weight(0.55f), wide = true, primary = true) { nav.push(Screen.Create) }
+                HomeCard(Icons.Default.AutoAwesome, R.string.home_create, R.string.home_create_hint, Modifier.fillMaxWidth().height(88.dp), wide = true, primary = true) { nav.push(Screen.Create) }
                 Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     HomeCard(Icons.Default.Face, R.string.home_faces, R.string.home_faces_hint, Modifier.weight(1f).fillMaxHeight()) { nav.push(Screen.Faces) }
                     HomeCard(Icons.Default.PhotoLibrary, R.string.home_edit, R.string.home_edit_hint, Modifier.weight(1f).fillMaxHeight(), busy = vm.loading) { picker.launch(imageOnly) }
