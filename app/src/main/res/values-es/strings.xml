@@ -331,4 +331,6 @@
     <string name="archive_search">Buscar…</string>
     <string name="vae_full_label">VAE completo</string>
     <string name="vae_fast_label">VAE rápido (TAESD)</string>
+    <string name="xnn_split">Hilos optimizados (aceleración)</string>
+    <string name="xnn_split_hint">Solo con la aceleración activada: 1 hilo en la sesión de ONNX y el resto en XNNPACK, para que no compitan. Desactívalo para comparar con el reparto anterior.</string>
 </resources>

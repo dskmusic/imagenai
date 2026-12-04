@@ -78,6 +78,7 @@ fun SettingsScreen(nav: Nav) {
             SwitchRow(R.string.wifi_only, R.string.wifi_only_hint, p.wifiOnly) { p.wifiOnly = it }
             SwitchRow(R.string.hires_inpaint, R.string.hires_inpaint_hint, p.hiResInpaint) { p.hiResInpaint = it }
             SwitchRow(R.string.accel, R.string.accel_hint, p.accel) { p.accel = it }
+            SwitchRow(R.string.xnn_split, R.string.xnn_split_hint, p.xnnSplit) { p.xnnSplit = it; com.dskmusic.imagenai.ai.Ort.releaseAll() }
             SwitchRow(R.string.save_meta, R.string.save_meta_hint, p.saveMeta) { p.saveMeta = it }
             SwitchRow(R.string.enhance_prompt, R.string.enhance_prompt_hint, p.enhancePrompt) { p.enhancePrompt = it }
             SwitchRow(R.string.full_decoder, R.string.full_decoder_hint, p.fullDecoder) { p.fullDecoder = it }

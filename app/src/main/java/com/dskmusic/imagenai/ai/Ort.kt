@@ -30,11 +30,15 @@ object Ort {
     fun pin() { pins.incrementAndGet() }
     fun unpin() { pins.updateAndGet { (it - 1).coerceAtLeast(0) } }
 
-    private fun open(path: String, accel: Boolean): OrtSession {
+    private fun open(slot: String, path: String, accel: Boolean): OrtSession {
         val threads = Runtime.getRuntime().availableProcessors().coerceIn(2, 6)
         fun options(xnn: Boolean) = OrtSession.SessionOptions().also { o ->
             o.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
-            o.setIntraOpNumThreads(threads)
+            // Con XNNPACK (guía de ONNX Runtime): 1 hilo en la sesión sin spinning y todos los hilos en el pool de XNNPACK, para que no compitan.
+            // medido en el móvil: TAESD va mejor así (12,5 → 7,5 s) y el VAE completo peor (56 → 66 s), por eso este se excluye
+            val split = xnn && !path.contains("vae_full") && com.dskmusic.imagenai.ImagenAIApp.prefs.xnnSplit
+            o.setIntraOpNumThreads(if (split) 1 else threads)
+            if (split) o.addConfigEntry("session.intra_op.allow_spinning", "0")
             if (xnn) o.addXnnpack(mapOf("intra_op_num_threads" to threads.toString()))
         }
         if (accel) {
@@ -50,7 +54,7 @@ object Ort {
         slots[slot]?.let { if (it.key == key) return it.session }
         release(slot)
         val t0 = System.nanoTime()
-        val s = open(path, accel)
+        val s = open(slot, path, accel)
         android.util.Log.i("ImagenAI", "session $slot/$key loaded in ${(System.nanoTime() - t0) / 1_000_000} ms")
         slots[slot] = Entry(key, s)
         return s
