@@ -114,12 +114,12 @@ fun HomeScreen(vm: EditorViewModel, nav: Nav) {
     // reserva su espacio (top 52 dp, bottom 40 dp) y las tarjetas se reparten el alto restante con weight, en cualquier pantalla.
     Box(Modifier.fillMaxSize().systemBarsPadding()) {
         Column(
-            Modifier.fillMaxSize().padding(start = 20.dp, end = 20.dp, top = 52.dp, bottom = 48.dp),
+            Modifier.fillMaxSize().padding(start = 20.dp, end = 20.dp, top = 64.dp, bottom = 48.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             AppLogo(56.dp)
             AppTitle(30.sp, Modifier.padding(top = 6.dp))
-            Text(stringResource(R.string.tagline), Modifier.padding(top = 2.dp, bottom = 28.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+            Text(stringResource(R.string.tagline), Modifier.padding(top = 2.dp, bottom = 38.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
             Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 HomeCard(Icons.Default.AutoAwesome, R.string.home_create, R.string.home_create_hint, Modifier.fillMaxWidth().height(88.dp), wide = true, primary = true) { nav.push(Screen.Create) }
                 Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

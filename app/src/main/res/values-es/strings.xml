@@ -23,7 +23,7 @@
     <string name="recent">Recientes</string>
     <string name="custom">Otro</string>
     <string name="home_create">Crear imagen</string>
-    <string name="home_create_hint">Descríbela y la IA la dibuja, sin conexión.</string>
+    <string name="home_create_hint">Descríbela y la IA la dibuja, offline.</string>
     <string name="home_edit">Editar una foto</string>
     <string name="home_edit_hint">Rellena, elimina o amplía partes de cualquier imagen.</string>
     <string name="home_faces">Cambiar caras</string>
