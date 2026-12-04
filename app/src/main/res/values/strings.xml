@@ -401,12 +401,11 @@
     <string name="home_clean">Erase &amp; cut out</string>
     <string name="home_clean_hint">Remove the background, text or objects with a tap.</string>
     <string name="intent_title">What do you want to do with this photo?</string>
-    <string name="intent_remember">Remember my choice</string>
     <string name="intent_discard">The photo that is open will lose its unsaved changes.</string>
     <string name="intent_pref">Photos received from other apps</string>
     <string name="intent_ask">Always ask</string>
     <string name="help_clean_t">Erase &amp; cut out</string>
     <string name="help_clean_b">Choose Erase &amp; cut out on the home screen. Erase: paint, use Auto (tap an object) or detect text and objects automatically, then press Remove; the gap is filled without generating anything new. Remove background: press Detect and the AI separates the subject; touch it up with the brush (erase or restore), adjust the edge and pick the background: solid color, gradient, blur, another image or transparent. Apply saves it into the photo.</string>
     <string name="help_intent_t">Photos coming from other apps</string>
-    <string name="help_intent_b">When you share or open a photo with ImagenAI we ask where to send it: Swap faces, Edit a photo or Erase &amp; cut out. You can tick Remember my choice and change it later in Settings → Editor.</string>
+    <string name="help_intent_b">When you share or open a photo with ImagenAI we ask where to send it: Swap faces, Edit a photo or Erase &amp; cut out. To always go to the same place, pick it in Settings → Editor.</string>
 </resources>

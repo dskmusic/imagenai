@@ -181,8 +181,7 @@ private fun Root(incoming: androidx.compose.runtime.MutableState<Uri?>) {
         }
     }
     pendingUri?.let { uri ->
-        var keep by remember(uri) { mutableStateOf(false) }
-        val pick = { choice: String -> if (keep) ImagenAIApp.prefs.intentChoice = choice; pendingUri = null; route(uri, choice) }
+        val pick = { choice: String -> pendingUri = null; route(uri, choice) }
         AlertDialog(
             onDismissRequest = { pendingUri = null },
             title = { Text(stringResource(R.string.intent_title)) },
@@ -198,10 +197,6 @@ private fun Root(incoming: androidx.compose.runtime.MutableState<Uri?>) {
                             androidx.compose.material3.Icon(icon, null, Modifier.size(20.dp))
                             Text(stringResource(label), Modifier.padding(start = 10.dp).weight(1f), maxLines = 1)
                         }
-                    }
-                    Row(Modifier.fillMaxWidth().clickable { keep = !keep }, verticalAlignment = Alignment.CenterVertically) {
-                        androidx.compose.material3.Checkbox(keep, { keep = it })
-                        Text(stringResource(R.string.intent_remember), style = MaterialTheme.typography.bodyMedium)
                     }
                 }
             },
