@@ -83,6 +83,10 @@ class Prefs(ctx: Context) {
     /** Id de la cara guardada elegida para el cambio de caras ("" = ninguna). */
     var faceSel: String get() = _faceSel.value; set(v) { _faceSel.value = v; sp.edit().putString("faceSel", v).apply() }
 
+    private val _intentChoice = mutableStateOf(sp.getString("intentChoice", "") ?: "")
+    /** Destino de las fotos que llegan de otras apps (Compartir / Abrir con / Editar): "" = preguntar, "faces", "edit" o "clean". */
+    var intentChoice: String get() = _intentChoice.value; set(v) { _intentChoice.value = v; sp.edit().putString("intentChoice", v).apply() }
+
     private val _xnnSplit = mutableStateOf(sp.getBoolean("xnnSplit", true))
     /** Con aceleración: 1 hilo en la sesión de ONNX y el resto en XNNPACK (recomendado por ONNX Runtime). Desactivarlo = el reparto anterior. */
     var xnnSplit: Boolean get() = _xnnSplit.value; set(v) { _xnnSplit.value = v; sp.edit().putBoolean("xnnSplit", v).apply() }

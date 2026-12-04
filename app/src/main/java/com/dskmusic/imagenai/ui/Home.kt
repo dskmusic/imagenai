@@ -3,19 +3,23 @@ package com.dskmusic.imagenai.ui
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.material.icons.filled.ContentCut
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -51,21 +55,39 @@ import com.dskmusic.imagenai.R
 import com.dskmusic.imagenai.Screen
 import com.dskmusic.imagenai.editor.EditorViewModel
 
+/** Tarjeta de inicio. [wide] = a todo el ancho (icono a la izquierda); si no, vertical para la rejilla 2×2. */
 @Composable
-private fun HomeCard(icon: ImageVector, title: Int, body: Int, busy: Boolean = false, primary: Boolean = false, onClick: () -> Unit) {
+private fun HomeCard(
+    icon: ImageVector, title: Int, body: Int, modifier: Modifier = Modifier,
+    wide: Boolean = false, busy: Boolean = false, primary: Boolean = false, onClick: () -> Unit,
+) {
     val cs = MaterialTheme.colorScheme
+    val tint = if (primary) cs.onPrimary else cs.onSurfaceVariant
+    val textc = if (primary) cs.onPrimary else cs.onSurface
+    val subc = if (primary) cs.onPrimary.copy(alpha = 0.85f) else cs.onSurfaceVariant
+    // Card(onClick) recorta el toque a la forma redondeada (con .clickable por fuera salía un rectángulo detrás de las esquinas).
     Card(
-        Modifier.fillMaxWidth().clickable(enabled = !busy, onClick = onClick),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = if (primary) cs.primaryContainer else cs.surfaceVariant),
+        onClick = onClick, enabled = !busy, shape = RoundedCornerShape(20.dp),
+        modifier = if (primary) modifier.background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(cs.primary, cs.tertiary)), RoundedCornerShape(20.dp)) else modifier,
+        colors = CardDefaults.cardColors(containerColor = if (primary) androidx.compose.ui.graphics.Color.Transparent else cs.surfaceVariant, disabledContainerColor = if (primary) androidx.compose.ui.graphics.Color.Transparent else cs.surfaceVariant),
     ) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            if (busy) CircularProgressIndicator(Modifier.size(32.dp), strokeWidth = 3.dp)
-            else Icon(icon, null, Modifier.size(32.dp), tint = if (primary) cs.primary else cs.onSurfaceVariant)
+        val lead: @Composable () -> Unit = {
+            if (busy) CircularProgressIndicator(Modifier.size(30.dp), strokeWidth = 3.dp)
+            else if (wide) Box(Modifier.size(52.dp).background(cs.onPrimary.copy(alpha = 0.2f), androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(30.dp), tint = tint) }
+            else Icon(icon, null, Modifier.size(44.dp), tint = tint)
+        }
+        if (wide) Row(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            lead()
             Column(Modifier.weight(1f)) {
-                Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
-                Text(stringResource(body), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                Text(stringResource(title), style = MaterialTheme.typography.titleLarge, color = textc, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(stringResource(body), style = MaterialTheme.typography.bodySmall, color = subc, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
+        } else Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Top) {
+            // iconos arriba, títulos de una línea y descripciones de 3 líneas: las 4 tarjetas quedan idénticas
+            Spacer(Modifier.height(20.dp))
+            lead()
+            Text(stringResource(title), Modifier.padding(top = 14.dp), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+            Text(stringResource(body), Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, minLines = 3, maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
         }
     }
 }
@@ -75,6 +97,11 @@ fun HomeScreen(vm: EditorViewModel, nav: Nav) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) { vm.open(uri); nav.push(Screen.Editor) }
     }
+    // "Borrar y recortar": mismo editor, en modo limpieza (sin prompt ni Ampliar).
+    val cleanPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) { vm.open(uri, clean = true); nav.push(Screen.Editor) }
+    }
+    val imageOnly = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
     var emptyDlg by remember { mutableStateOf(false) }
     if (emptyDlg) AlertDialog(
         onDismissRequest = { emptyDlg = false },
@@ -82,23 +109,27 @@ fun HomeScreen(vm: EditorViewModel, nav: Nav) {
         text = { Text(stringResource(R.string.archive_empty_body)) },
         confirmButton = { TextButton({ emptyDlg = false }) { Text(stringResource(R.string.ok)) } },
     )
-    // Los botones flotantes van después (encima) del contenido con scroll.
+    // SIN scroll: un desplazamiento aquí estorba al tocar los botones. Los iconos de arriba y el pie van encima (Box), así que se
+    // reserva su espacio (top 52 dp, bottom 40 dp) y las tarjetas se reparten el alto restante con weight, en cualquier pantalla.
     Box(Modifier.fillMaxSize().systemBarsPadding()) {
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, top = 48.dp, bottom = 64.dp),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+            Modifier.fillMaxSize().padding(start = 20.dp, end = 20.dp, top = 52.dp, bottom = 40.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            AppLogo(88.dp)
-            AppTitle(40.sp, Modifier.padding(top = 16.dp))
-            Text(stringResource(R.string.tagline), Modifier.padding(top = 4.dp, bottom = 20.dp), maxLines = 1, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                HomeCard(Icons.Default.AutoAwesome, R.string.home_create, R.string.home_create_hint, primary = true) { nav.push(Screen.Create) }
-                HomeCard(Icons.Default.Face, R.string.home_faces, R.string.home_faces_hint) { nav.push(Screen.Faces) }
-                HomeCard(Icons.Default.PhotoLibrary, R.string.home_edit, R.string.home_edit_hint, busy = vm.loading) {
-                    picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            AppLogo(56.dp)
+            AppTitle(30.sp, Modifier.padding(top = 6.dp))
+            Text(stringResource(R.string.tagline), Modifier.padding(top = 2.dp, bottom = 12.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+            Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                HomeCard(Icons.Default.AutoAwesome, R.string.home_create, R.string.home_create_hint, Modifier.fillMaxWidth().weight(0.55f), wide = true, primary = true) { nav.push(Screen.Create) }
+                Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    HomeCard(Icons.Default.Face, R.string.home_faces, R.string.home_faces_hint, Modifier.weight(1f).fillMaxHeight()) { nav.push(Screen.Faces) }
+                    HomeCard(Icons.Default.PhotoLibrary, R.string.home_edit, R.string.home_edit_hint, Modifier.weight(1f).fillMaxHeight(), busy = vm.loading) { picker.launch(imageOnly) }
                 }
-                HomeCard(Icons.Default.Collections, R.string.home_archive, R.string.home_archive_hint) {
-                    if (ImagenAIApp.history.items.isEmpty()) emptyDlg = true else nav.push(Screen.Archive)
+                Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    HomeCard(Icons.Default.ContentCut, R.string.home_clean, R.string.home_clean_hint, Modifier.weight(1f).fillMaxHeight(), busy = vm.loading) { cleanPicker.launch(imageOnly) }
+                    HomeCard(Icons.Default.Collections, R.string.home_archive, R.string.home_archive_hint, Modifier.weight(1f).fillMaxHeight()) {
+                        if (ImagenAIApp.history.items.isEmpty()) emptyDlg = true else nav.push(Screen.Archive)
+                    }
                 }
             }
         }

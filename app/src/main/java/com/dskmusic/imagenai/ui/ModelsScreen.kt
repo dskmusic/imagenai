@@ -40,6 +40,9 @@ fun groupTitle(g: String) = when (g) {
     Catalog.GEN -> R.string.group_gen
     Catalog.INPAINT -> R.string.group_inpaint
     Catalog.FACES -> R.string.group_faces
+    Catalog.BG -> R.string.group_bg
+    Catalog.TEXT -> R.string.group_text
+    Catalog.OBJECTS -> R.string.group_objects
     else -> R.string.group_sam
 }
 

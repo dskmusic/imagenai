@@ -40,6 +40,9 @@ import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.TextFields
+import androidx.compose.material.icons.filled.Category
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -130,7 +133,8 @@ private fun OptionsCard(content: @Composable ColumnScope.() -> Unit) {
 private fun Hint(r: Int) = Text(stringResource(r), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 @Composable
-internal fun Panel(vm: EditorViewModel, modifier: Modifier) {
+internal fun Panel(vm: EditorViewModel, pickBg: () -> Unit, modifier: Modifier) {
+    if (vm.clean) { CleanPanel(vm, pickBg, modifier); return }
     val busy = vm.busyRes != null
     Surface(modifier, color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)) {
         Column {
@@ -246,6 +250,7 @@ private fun ExtendContent(vm: EditorViewModel, busy: Boolean) {
 /** Acción principal, flotando sobre la imagen (la usa CanvasArea). */
 @Composable
 internal fun FloatingAction(vm: EditorViewModel, modifier: Modifier) {
+    if (vm.clean) { CleanAction(vm, modifier); return }
     val busy = vm.busyRes != null
     val generative = vm.prompt.isNotBlank()
     var faceDlg by remember { mutableStateOf(false) }
@@ -262,6 +267,153 @@ internal fun FloatingAction(vm: EditorViewModel, modifier: Modifier) {
                 Icon(if (generative) Icons.Default.AutoAwesome else Icons.Default.AspectRatio, null)
                 Text(stringResource(R.string.extend_btn), Modifier.padding(start = 8.dp), maxLines = 1)
             }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Borrar y recortar (antes Eliminai): panel propio sin prompt ni Ampliar; el relleno es siempre MI-GAN/LaMa.
+// ---------------------------------------------------------------------------------------------------------------------
+
+@Composable
+private fun SmallBtn(label: Int, enabled: Boolean, onClick: () -> Unit) =
+    OutlinedButton(onClick, enabled = enabled) { Text(stringResource(label), maxLines = 1) }
+
+/** Cabecera: pestañas Manual / Auto y el interruptor "Quitar fondo". */
+@Composable
+private fun CleanHeader(vm: EditorViewModel, busy: Boolean) {
+    val cs = MaterialTheme.colorScheme
+    val bgOn = vm.mode == Mode.BG
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.weight(1f).clip(RoundedCornerShape(24.dp)).background(cs.surfaceContainerHigh).padding(3.dp)) {
+            listOf(false to R.string.tab_manual, true to R.string.tab_auto).forEach { (auto, label) ->
+                val on = !bgOn && vm.tool.taps == auto
+                Box(
+                    Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).background(if (on) cs.primary else Color.Transparent)
+                        .clickable(enabled = !busy) { vm.showTab(auto) }.padding(vertical = 7.dp),
+                    contentAlignment = Alignment.Center,
+                ) { Text(stringResource(label), style = MaterialTheme.typography.labelLarge, color = if (on) cs.onPrimary else cs.onSurfaceVariant) }
+            }
+        }
+        FilterChip(bgOn, { if (!busy) vm.switchMode(if (bgOn) Mode.FILL else Mode.BG) }, { Text(stringResource(R.string.chip_remove_bg), maxLines = 1) },
+            leadingIcon = { Icon(Icons.Default.Layers, null, Modifier.size(18.dp)) })
+    }
+}
+
+@Composable
+internal fun CleanPanel(vm: EditorViewModel, pickBg: () -> Unit, modifier: Modifier) {
+    val busy = vm.busyRes != null
+    androidx.compose.material3.Surface(modifier, color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)) {
+        Column {
+            Box(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 4.dp)) { CleanHeader(vm, busy) }
+            Column(
+                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (vm.mode == Mode.BG) BgContent(vm, busy, pickBg) else if (vm.tool.taps) CleanAutoContent(vm, busy) else CleanManualContent(vm, busy)
+                Spacer(Modifier.height(6.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun CleanManualContent(vm: EditorViewModel, busy: Boolean) {
+    ToolRow {
+        ToolTile(vm, vm.tool == Tool.BRUSH, R.string.tool_brush, Icons.Default.Brush) { vm.selectTool(Tool.BRUSH) }
+        ToolTile(vm, vm.tool == Tool.LASSO, R.string.tool_lasso, Icons.Default.Gesture) { vm.selectTool(Tool.LASSO) }
+        ToolTile(vm, vm.tool == Tool.RECT, R.string.tool_rect, Icons.Default.CropSquare) { vm.selectTool(Tool.RECT) }
+        ToolTile(vm, vm.tool == Tool.ERASER, R.string.tool_eraser, Icons.Default.Clear) { vm.selectTool(Tool.ERASER) }
+        ToolTile(vm, vm.tool == Tool.REVERT, R.string.tool_revert, Icons.Default.Restore, accent = true) { vm.selectTool(Tool.REVERT) }
+        ToolTile(vm, vm.tool == Tool.HAND, R.string.tool_hand, Icons.Default.PanTool) { vm.selectTool(Tool.HAND) }
+    }
+    if (vm.tool == Tool.BRUSH || vm.tool == Tool.ERASER || vm.tool == Tool.REVERT) BrushControls(vm)
+    else Hint(if (vm.tool == Tool.HAND) R.string.hand_hint else R.string.shape_hint)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) { CompactSlider(stringResource(R.string.expand_edge), vm.expandPx.toFloat(), 0f..30f, "${vm.expandPx} px") { vm.expandPx = it.toInt() } }
+        MaskBtn(Icons.Default.InvertColors, R.string.invert, !busy) { vm.invertMask() }
+        MaskBtn(Icons.Default.Add, R.string.grow, !busy) { vm.growMask(4) }
+        MaskBtn(Icons.Default.Remove, R.string.shrink, !busy) { vm.growMask(-4) }
+        MaskBtn(Icons.Default.Delete, R.string.clear_selection, !busy) { vm.clearMask() }
+    }
+}
+
+@Composable
+private fun CleanAutoContent(vm: EditorViewModel, busy: Boolean) {
+    ToolRow {
+        ToolTile(vm, vm.tool == Tool.TAP, R.string.tool_tap, Icons.Default.TouchApp) { vm.selectTool(Tool.TAP) }
+        ToolTile(vm, vm.tool == Tool.OBJECTS, R.string.tool_objects, Icons.Default.Category) { vm.selectTool(Tool.OBJECTS) }
+        ToolTile(vm, vm.tool == Tool.TEXT, R.string.tool_text, Icons.Default.TextFields) { vm.selectTool(Tool.TEXT) }
+    }
+    if (vm.tool == Tool.TAP) {
+        Hint(R.string.tap_hint)
+        AutoContent(vm, busy)
+    } else {
+        val isText = vm.tool == Tool.TEXT
+        Hint(if (isText) R.string.text_hint else R.string.objects_hint)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedButton({ if (isText) vm.detectText() else vm.detectObjects() }, Modifier.weight(1f), enabled = !busy) {
+                Text(stringResource(if (isText) R.string.detect_text else R.string.detect_objects), maxLines = 1)
+            }
+            if (vm.boxes.isNotEmpty() && vm.boxesKind == vm.tool) {
+                androidx.compose.material3.TextButton({ vm.setAllBoxes(true) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) { Text(stringResource(R.string.select_all), maxLines = 1) }
+                androidx.compose.material3.TextButton({ vm.setAllBoxes(false) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) { Text(stringResource(R.string.select_none), maxLines = 1) }
+                IconButton({ vm.boxesToMask(false) }, enabled = !busy) { Icon(Icons.Default.Add, stringResource(R.string.add_to_selection)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BgContent(vm: EditorViewModel, busy: Boolean, pickBg: () -> Unit) {
+    val matteRev = vm.matteRev   // el panel reacciona al aparecer/desaparecer el recorte
+    if (matteRev >= 0 && vm.matte == null) {
+        OptionsCard {
+            Hint(R.string.bg_hint)
+            OutlinedButton({ vm.matteFromSelection() }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.bg_from_selection)) }
+        }
+        return
+    }
+    ToolRow {
+        ToolTile(vm, vm.tool == Tool.HAND, R.string.tool_hand, Icons.Default.PanTool) { vm.selectTool(Tool.HAND) }
+        ToolTile(vm, vm.tool == Tool.RESTORE, R.string.tool_restore, Icons.Default.Brush) { vm.selectTool(Tool.RESTORE) }
+        ToolTile(vm, vm.tool == Tool.ERASE_BG, R.string.tool_erase_bg, Icons.Default.Clear) { vm.selectTool(Tool.ERASE_BG) }
+    }
+    if (vm.tool == Tool.RESTORE || vm.tool == Tool.ERASE_BG) OptionsCard { BrushControls(vm) }
+    OptionsCard {
+        CompactSlider(stringResource(R.string.bg_edge_shift), vm.edgeShift.toFloat(), -12f..12f, "${vm.edgeShift} px") { vm.edgeShift = it.toInt() }
+        CompactSlider(stringResource(R.string.bg_edge_feather), vm.edgeFeather.toFloat(), 0f..12f, "${vm.edgeFeather} px") { vm.edgeFeather = it.toInt() }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SmallBtn(R.string.bg_apply_edge, !busy) { vm.applyEdge() }
+            SmallBtn(R.string.invert, !busy) { vm.invertMatte() }
+        }
+    }
+    OptionsCard {
+        val kinds = listOf(R.string.bg_transparent, R.string.bg_color, R.string.bg_gradient, R.string.bg_blur, R.string.bg_image)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            kinds.forEachIndexed { i, r -> FilterChip(vm.bg.kind == i, { if (i == 4 && vm.bg.image == null) pickBg() else vm.bg = vm.bg.copy(kind = i) }, { Text(stringResource(r)) }) }
+        }
+        when (vm.bg.kind) {
+            1 -> ColorField(stringResource(R.string.color_1), vm.bg.color1) { vm.bg = vm.bg.copy(color1 = it) }
+            2 -> { ColorField(stringResource(R.string.color_1), vm.bg.color1) { vm.bg = vm.bg.copy(color1 = it) }; ColorField(stringResource(R.string.color_2), vm.bg.color2) { vm.bg = vm.bg.copy(color2 = it) } }
+            3 -> CompactSlider(stringResource(R.string.blur_amount), vm.bg.blur.toFloat(), 4f..48f, "${vm.bg.blur}") { vm.bg = vm.bg.copy(blur = it.toInt()) }
+            4 -> OutlinedButton(pickBg, Modifier.fillMaxWidth()) { Text(stringResource(R.string.bg_pick_image)) }
+        }
+    }
+}
+
+/** Acción principal de "Borrar y recortar", flotando sobre la imagen. */
+@Composable
+private fun CleanAction(vm: EditorViewModel, modifier: Modifier) {
+    val busy = vm.busyRes != null
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (vm.mode != Mode.BG) {
+            Button({ vm.fill() }, enabled = !busy) { Icon(Icons.Default.AutoFixHigh, null); Text(stringResource(R.string.remove_btn), Modifier.padding(start = 8.dp), maxLines = 1) }
+        } else if (vm.matteRev >= 0 && vm.matte == null) {
+            Button({ vm.removeBackground() }, enabled = !busy) { Icon(Icons.Default.AutoFixHigh, null); Text(stringResource(R.string.detect_short), Modifier.padding(start = 8.dp), maxLines = 1) }
+        } else {
+            androidx.compose.material3.FilledTonalButton({ vm.discardMatte() }, enabled = !busy, contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp)) { Icon(Icons.Default.Clear, stringResource(R.string.bg_discard)) }
+            Button({ vm.applyBackground() }, enabled = !busy) { Icon(Icons.Default.Check, null); Text(stringResource(R.string.bg_apply), Modifier.padding(start = 8.dp), maxLines = 1) }
         }
     }
 }

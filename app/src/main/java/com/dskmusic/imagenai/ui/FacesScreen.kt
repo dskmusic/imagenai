@@ -102,7 +102,7 @@ private fun PickSlot(label: String, thumb: ImageBitmap?, face: SavedFace?, enabl
  * encuadra en las caras detectadas. El resultado se toca para ampliarlo (zoom, comparar con el original, guardar, compartir).
  */
 @Composable
-fun FacesScreen(nav: Nav) {
+fun FacesScreen(nav: Nav, incoming: android.net.Uri? = null, onConsumed: () -> Unit = {}) {
     val ctx = LocalContext.current
     val mm = ImagenAIApp.models
     val store = ImagenAIApp.faces
@@ -213,6 +213,8 @@ fun FacesScreen(nav: Nav) {
         if (detected.size == 1 && dst != null) assign[0] = SIMPLE
     }
 
+    // Foto recibida de otra app (Compartir → Cambiar caras): se carga como destino en cuanto la pantalla está lista.
+    androidx.compose.runtime.LaunchedEffect(incoming) { if (incoming != null) { onConsumed(); if (ready) loadDst(incoming) } }
     val pickDst = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) loadDst(uri) }
     val pickSrc = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) loadSrc(uri) }
     val takePic = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
