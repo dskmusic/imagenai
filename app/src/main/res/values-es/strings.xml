@@ -400,13 +400,12 @@
     <string name="group_objects">Detectar objetos</string>
     <string name="home_clean">Borrar y recortar</string>
     <string name="home_clean_hint">Quita el fondo, texto u objetos con un toque.</string>
-    <string name="intent_title">¿Qué quieres hacer con esta foto?</string>
-    <string name="intent_remember">Recordar mi elección</string>
+    <string name="intent_title">¿Qué quieres hacer?</string>
     <string name="intent_discard">La foto abierta perderá los cambios sin guardar.</string>
     <string name="intent_pref">Fotos que llegan de otras apps</string>
     <string name="intent_ask">Preguntar siempre</string>
     <string name="help_clean_t">Borrar y recortar</string>
     <string name="help_clean_b">Elige Borrar y recortar en el inicio. Eliminar: pinta, usa Auto (toca un objeto) o detecta texto y objetos automáticamente y pulsa Eliminar; el hueco se rellena sin generar nada nuevo. Quitar fondo: pulsa Detectar y la IA separa al sujeto; retoca con el pincel (borrar o restaurar), ajusta el borde y elige el fondo: color liso, degradado, desenfoque, otra imagen o transparente. Aplicar lo guarda en la foto.</string>
     <string name="help_intent_t">Fotos que llegan de otras apps</string>
-    <string name="help_intent_b">Al compartir o abrir una foto con ImagenAI te preguntamos a dónde ir: Cambiar caras, Editar una foto o Borrar y recortar. Puedes marcar Recordar mi elección y cambiarla después en Ajustes → Editor.</string>
+    <string name="help_intent_b">Al compartir o abrir una foto con ImagenAI te preguntamos a dónde ir: Cambiar caras, Editar una foto o Borrar y recortar. Si prefieres ir siempre al mismo sitio, elígelo en Ajustes → Editor.</string>
 </resources>
