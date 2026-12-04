@@ -331,4 +331,6 @@
     <string name="archive_search">Search…</string>
     <string name="vae_full_label">Full VAE</string>
     <string name="vae_fast_label">Fast VAE (TAESD)</string>
+    <string name="xnn_split">Optimized threads (acceleration)</string>
+    <string name="xnn_split_hint">Only with acceleration on: 1 thread in the ONNX session and the rest in XNNPACK, so they do not compete. Turn off to compare with the previous split.</string>
 </resources>

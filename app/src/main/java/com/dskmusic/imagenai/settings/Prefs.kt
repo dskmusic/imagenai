@@ -83,6 +83,10 @@ class Prefs(ctx: Context) {
     /** Id de la cara guardada elegida para el cambio de caras ("" = ninguna). */
     var faceSel: String get() = _faceSel.value; set(v) { _faceSel.value = v; sp.edit().putString("faceSel", v).apply() }
 
+    private val _xnnSplit = mutableStateOf(sp.getBoolean("xnnSplit", true))
+    /** Con aceleración: 1 hilo en la sesión de ONNX y el resto en XNNPACK (recomendado por ONNX Runtime). Desactivarlo = el reparto anterior. */
+    var xnnSplit: Boolean get() = _xnnSplit.value; set(v) { _xnnSplit.value = v; sp.edit().putBoolean("xnnSplit", v).apply() }
+
     private val _createFace = mutableStateOf(sp.getString("createFace", "") ?: "")
     /** Cara guardada que se pone en las imágenes de "Crear" ("" = no cambiar caras). */
     var createFace: String get() = _createFace.value; set(v) { _createFace.value = v; sp.edit().putString("createFace", v).apply() }
