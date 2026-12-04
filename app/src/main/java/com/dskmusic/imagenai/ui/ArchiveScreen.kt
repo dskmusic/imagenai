@@ -20,6 +20,9 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
@@ -81,35 +84,40 @@ fun ArchiveScreen(vm: CreateViewModel, nav: Nav) {
     val scope = rememberCoroutineScope()
     var sort by remember { mutableIntStateOf(0) }
     var sortMenu by remember { mutableStateOf(false) }
+    var searching by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
     var selMode by remember { mutableStateOf(false) }
     val sel = remember { mutableStateListOf<Long>() }
     var confirmDel by remember { mutableStateOf(false) }
-    var viewing by remember { mutableStateOf<GenResult?>(null) }
+    var viewing by remember { mutableStateOf<Int?>(null) }
+    var target by remember { mutableStateOf<GenResult?>(null) }
     var saveDialog by remember { mutableStateOf(false) }
-    val doSave = rememberSaveAction { o -> vm.save(o, viewing) }
+    val doSave = rememberSaveAction { o -> vm.save(o, target) }
 
     val items by remember {
         derivedStateOf {
-            val l = hist.items.toList()
+            val l = hist.items.filter { query.isBlank() || it.name.contains(query.trim(), true) || it.prompt.contains(query.trim(), true) }
             when (sort) { 0 -> l.sortedByDescending { it.time }; 1 -> l.sortedBy { it.time }; else -> l.sortedBy { it.prompt.lowercase() } }
         }
     }
     fun exitSel() { selMode = false; sel.clear() }
     BackHandler(selMode) { exitSel() }
+    BackHandler(searching && !selMode) { searching = false; query = "" }
 
-    viewing?.let { r ->
-        ImageViewer(
-            r, busy = vm.busyRes != null,
-            onShare = {
+    viewing?.let { idx ->
+        if (items.isEmpty()) viewing = null else ImageViewer(
+            items, idx, busy = vm.busyRes != null,
+            onShare = { r ->
                 scope.launch {
                     val md = if (ImagenAIApp.prefs.saveMeta) vm.metaOf(r).toMap() else null
                     val i = withContext(Dispatchers.IO) { ImageIO.shareIntent(ctx, r.bmp, ImagenAIApp.prefs.exportFormat, ImagenAIApp.prefs.exportQuality, md) }
                     if (i != null) ctx.startActivity(i)
                 }
             },
-            onSave = { saveDialog = true },
-            onReport = null,
-            onReuse = { viewing = null; vm.load(r.entry); nav.push(Screen.Create) },
+            onSave = { r -> target = r; saveDialog = true },
+            onReuse = { r -> viewing = null; vm.load(r.entry); nav.push(Screen.Create) },
+            onRename = { e, n -> vm.rename(e, n) },
+            onDelete = { e -> vm.delete(e) },
             onClose = { viewing = null },
         )
     }
@@ -132,7 +140,13 @@ fun ArchiveScreen(vm: CreateViewModel, nav: Nav) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (selMode) stringResource(R.string.archive_selected, sel.size) else stringResource(R.string.archive_title), maxLines = 1) },
+                title = {
+                    if (searching && !selMode) {
+                        val fr = remember { androidx.compose.ui.focus.FocusRequester() }
+                        androidx.compose.material3.OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().focusRequester(fr), singleLine = true, placeholder = { Text(stringResource(R.string.archive_search)) })
+                        LaunchedEffect(Unit) { fr.requestFocus() }
+                    } else Text(if (selMode) stringResource(R.string.archive_selected, sel.size) else stringResource(R.string.archive_title), maxLines = 1)
+                },
                 navigationIcon = { if (selMode) IconButton({ exitSel() }) { Icon(Icons.Default.Close, stringResource(R.string.cancel)) } else BackButton { nav.pop() } },
                 actions = {
                     if (selMode) {
@@ -150,6 +164,7 @@ fun ArchiveScreen(vm: CreateViewModel, nav: Nav) {
                                 }
                             }
                         }
+                        IconButton({ if (searching) query = ""; searching = !searching }) { Icon(if (searching) Icons.Default.Close else Icons.Default.Search, stringResource(R.string.archive_search)) }
                         IconButton({ selMode = true }, enabled = items.isNotEmpty()) { Icon(Icons.Default.Checklist, stringResource(R.string.archive_select)) }
                     }
                 },
@@ -170,10 +185,7 @@ fun ArchiveScreen(vm: CreateViewModel, nav: Nav) {
                             onLong = { selMode = true; if (e.id !in sel) sel.add(e.id) },
                             onClick = {
                                 if (selMode) { if (e.id in sel) sel.remove(e.id) else sel.add(e.id) }
-                                else scope.launch {
-                                    val b = withContext(Dispatchers.IO) { hist.load(e) }
-                                    if (b != null) viewing = GenResult(e, b)
-                                }
+                                else viewing = items.indexOf(e)
                             })
                     }
                 }
@@ -205,11 +217,6 @@ private fun ArchiveThumb(e: GenEntry, selMode: Boolean, selected: Boolean, onLon
             .combinedClickable(onLongClick = onLong, onClick = onClick),
     ) {
         bmp?.let { Image(it.asImageBitmap(), e.prompt, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-        Text(
-            DateFormat.getDateInstance(DateFormat.SHORT).format(Date(e.time)),
-            Modifier.align(Alignment.BottomStart).padding(4.dp).background(Color(0x99000000), RoundedCornerShape(6.dp)).padding(horizontal = 5.dp, vertical = 1.dp),
-            color = Color.White, style = MaterialTheme.typography.labelSmall,
-        )
         if (selMode) Icon(
             Icons.Default.CheckCircle, null, Modifier.align(Alignment.TopEnd).padding(5.dp).size(22.dp),
             tint = if (selected) cs.primary else Color.White.copy(alpha = 0.55f),

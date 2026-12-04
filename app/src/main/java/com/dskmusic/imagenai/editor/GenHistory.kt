@@ -10,7 +10,7 @@ import java.io.File
 
 /** Una generación guardada: imagen en filesDir/history/<id>.png + sus datos para repetirla. */
 @Serializable
-data class GenEntry(val id: Long, val prompt: String, val seed: Long, val model: String, val steps: Int = 1, val time: Long = id)
+data class GenEntry(val id: Long, val prompt: String, val seed: Long, val model: String, val steps: Int = 1, val time: Long = id, val name: String = "", val ms: Long = 0, val vae: Int = -1)
 
 @Serializable
 class GenIndex(val items: List<GenEntry> = emptyList())
@@ -34,10 +34,10 @@ class GenHistory(ctx: Context) {
     private fun persist() { runCatching { index.writeText(json.encodeToString(GenIndex.serializer(), GenIndex(items.toList()))) } }
 
     /** Guarda [b] y devuelve su entrada (la más reciente va la primera). */
-    @Synchronized fun add(b: Bitmap, prompt: String, seed: Long, model: String, steps: Int = 1): GenEntry {
+    @Synchronized fun add(b: Bitmap, prompt: String, seed: Long, model: String, steps: Int = 1, ms: Long = 0, vae: Int = -1): GenEntry {
         var id = System.currentTimeMillis()
         while (items.any { it.id == id }) id++
-        val e = GenEntry(id, prompt, seed, model, steps)
+        val e = GenEntry(id, prompt, seed, model, steps, ms = ms, vae = vae)
         File(dir, "$id.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
         items.add(0, e)
         while (items.size > MAX) File(dir, "${items.removeAt(items.lastIndex).id}.png").delete()
@@ -49,6 +49,14 @@ class GenHistory(ctx: Context) {
     fun load(e: GenEntry, sample: Int = 1): Bitmap? = runCatching {
         BitmapFactory.decodeFile(File(dir, "${e.id}.png").path, BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888; inSampleSize = sample })
     }.getOrNull()
+
+    /** Pone [name] (vacío = sin nombre) a la imagen y devuelve la entrada actualizada. */
+    @Synchronized fun rename(e: GenEntry, name: String): GenEntry {
+        val n = e.copy(name = name.trim().take(60))
+        val i = items.indexOfFirst { it.id == e.id }
+        if (i >= 0) { items[i] = n; persist() }
+        return n
+    }
 
     @Synchronized fun remove(e: GenEntry) { items.remove(e); File(dir, "${e.id}.png").delete(); persist() }
 

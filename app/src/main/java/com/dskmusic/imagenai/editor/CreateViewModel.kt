@@ -87,6 +87,13 @@ class CreateViewModel(app: Application) : AndroidViewModel(app) {
     fun resumePending() { val r = pendingRetry; pendingRetry = null; r?.invoke() }
     fun cancelPending() { pendingRetry = null }
 
+    // Fase actual del progreso estimado: de [pFrom] a [pTo] en unos [pExp] ms
+    @Volatile private var pFrom = 0f
+    @Volatile private var pTo = 0f
+    @Volatile private var pT0 = 0L
+    @Volatile private var pExp = 1000f
+    private fun phase(from: Float, to: Float, expMs: Long) { pFrom = from; pTo = to; pExp = expMs.coerceAtLeast(500).toFloat(); pT0 = System.nanoTime() }
+
     fun cancel() { Ort.cancelActive(); job?.cancel() }
 
     /** Genera [count] imágenes. Con semilla no fija se elige una nueva; con semilla fija se repite exactamente. */
@@ -107,41 +114,62 @@ class CreateViewModel(app: Application) : AndroidViewModel(app) {
         val f = models.diffusion(def)
         val tok = ImagenAIApp.tokenizer
         val label = R.string.busy_gen
-        busyRes = label; progress = 0f
+        busyRes = label; progress = 0f; phase(0f, 0f, 1000)   // sin restos de la fase anterior
+        results.clear(); selected = 0   // la imagen anterior no se queda: así no hay salto de una imagen a otra
         Ort.pin()
         BusyService.start(ctx, label)
         val ctxInfo = "model=${def.id} kind=${def.kind} size=512x512 steps=${f.steps} accel=${prefs.accel} fullDecoder=${f.fullDecoder != null} enhance=${prefs.enhancePrompt} count=$n"
         val j = viewModelScope.launch(Dispatchers.Default, CoroutineStart.LAZY) {
             val self = coroutineContext[Job]
             var ok = false
-            val ticker = launch { while (true) { BusyService.update(ctx, label, progress); kotlinx.coroutines.delay(700) } }
+            val ticker = launch {
+                var k = 0
+                while (true) {
+                    // progreso estimado: SDXS genera en un paso y no hay avance real entre medias; se avanza según lo que tardó la anterior
+                    val est = pFrom + (pTo - pFrom) * minOf(0.95f, (System.nanoTime() - pT0) / 1e6f / pExp)
+                    if (est > progress) progress = est
+                    if (k++ % 6 == 0) BusyService.update(ctx, label, progress)
+                    kotlinx.coroutines.delay(120)
+                }
+            }
             try {
-                progress = 0.02f
+                progress = 0.02f; phase(0.02f, 0.15f, 9000)
                 val emb = Diffusion.embedCached(tok, if (prefs.enhancePrompt) p + QUALITY else p, f, prefs.accel)
-                progress = 0.06f
                 Diffusion.prepareUnet(f, prefs.accel)
+                progress = 0.15f
                 // Con cara elegida, las imágenes se guardan al final: primero se generan todas y luego se cambia la cara (un modelo grande cada vez).
                 val ident = faceIdentity()
-                val raw = ArrayList<Pair<Bitmap, Long>>()
+                val raw = ArrayList<Triple<Bitmap, Long, Long>>()   // imagen, semilla, ms de generación
+                val vae = if (f.fullDecoder != null) 1 else 0
                 val gen = if (ident != null) 0.7f else 1f
                 var first = true
-                suspend fun publish(bmp: Bitmap, s: Long) {
-                    val entry = hist.add(bmp, p, s, def.id, f.steps)
-                    withContext(Dispatchers.Main) { if (first) { results.clear(); selected = 0; first = false }; results.add(GenResult(entry, bmp)) }
+                var lastMs = hist.items.firstOrNull()?.ms?.takeIf { it > 0 } ?: 6000L
+                suspend fun publish(bmp: Bitmap, s: Long, ms: Long) {
+                    // en el hilo principal para que historial y tanda se actualicen a la vez y la imagen salga ya abajo, en el historial
+                    withContext(Dispatchers.Main) {
+                        val entry = hist.add(bmp, p, s, def.id, f.steps, ms, vae)
+                        if (first) { results.clear(); selected = 0; first = false }; results.add(GenResult(entry, bmp))
+                    }
                 }
                 for (i in 0 until n) {
                     if (self?.isActive == false) throw CancellationException()
                     val s = baseSeed + i
-                    val x0 = Diffusion.generateLatent(emb, s, f, prefs.accel) { k -> progress = 0.06f + (gen - 0.06f) * (i + 0.8f * k) / n }
-                    progress = 0.06f + (gen - 0.06f) * (i + 0.8f) / n
+                    val tImg = System.nanoTime()
+                    val span = (gen - 0.15f) / n
+                    phase(0.15f + span * i, 0.15f + span * (i + 1), lastMs)
+                    val x0 = Diffusion.generateLatent(emb, s, f, prefs.accel)
                     val bmp = Diffusion.decode(x0, f, prefs.accel)
-                    if (ident != null) raw.add(bmp to s) else publish(bmp, s)
-                    progress = 0.06f + (gen - 0.06f) * (i + 1f) / n
+                    val ms = (System.nanoTime() - tImg) / 1_000_000
+                    lastMs = ms
+                    if (ident != null) raw.add(Triple(bmp, s, ms)) else publish(bmp, s, ms)
+                    progress = 0.15f + (gen - 0.15f) * (i + 1f) / n
                 }
                 if (ident != null) {
                     Diffusion.release()
+                    val tSwap = System.nanoTime()
                     val out = swapAll(raw.map { it.first }, ident, { self?.isActive == false }) { progress = gen + (1f - gen) * it }
-                    raw.forEachIndexed { i, (_, s) -> publish(out[i], s) }
+                    val swapMs = (System.nanoTime() - tSwap) / 1_000_000 / raw.size   // el cambio de cara se reparte entre las imágenes
+                    raw.forEachIndexed { i, (_, s, ms) -> publish(out[i], s, ms + swapMs) }
                 }
                 ok = true
                 if (totalRamGb() < 10f) Diffusion.release()
@@ -235,6 +263,20 @@ class CreateViewModel(app: Application) : AndroidViewModel(app) {
         if (i >= 0) results.removeAt(i)
         selected = 0
         say(R.string.report_done)
+    }
+
+    /** Cambia el nombre de una imagen (en el historial y en la tanda que se ve). */
+    fun rename(e: GenEntry, name: String) {
+        val n = hist.rename(e, name)
+        val i = results.indexOfFirst { it.entry.id == e.id }
+        if (i >= 0) results[i] = GenResult(n, results[i].bmp)
+    }
+
+    /** Borra una imagen del historial y de la tanda que se ve. */
+    fun delete(e: GenEntry) {
+        hist.remove(e)
+        results.removeAll { it.entry.id == e.id }
+        selected = selected.coerceIn(0, (results.size - 1).coerceAtLeast(0))
     }
 
     fun metaOf(r: GenResult) = GenMeta(r.entry.prompt, r.entry.seed, r.entry.model, r.entry.steps)

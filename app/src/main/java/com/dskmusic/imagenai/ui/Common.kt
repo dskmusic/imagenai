@@ -264,8 +264,8 @@ fun rememberHintedRowScroll(shown: () -> Boolean, markShown: () -> Unit): androi
 }
 
 /** Scroll vertical con un pequeño "rebote" al entrar para que el usuario sepa que hay más contenido. */
-fun Modifier.hintedScroll(): Modifier = this.composed {
-    val st = rememberScrollState()
+fun Modifier.hintedScroll(state: androidx.compose.foundation.ScrollState? = null): Modifier = this.composed {
+    val st = state ?: rememberScrollState()
     LaunchedEffect(Unit) {
         if (!ImagenAIApp.prefs.hintScroll) return@LaunchedEffect
         kotlinx.coroutines.delay(700)
