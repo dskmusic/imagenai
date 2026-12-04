@@ -198,6 +198,16 @@ fun FacesScreen(nav: Nav) {
         }
     }
 
+    var leaveDlg by remember { mutableStateOf(false) }
+    val leave = { if (result != null) leaveDlg = true else nav.pop() }
+    androidx.activity.compose.BackHandler(result != null) { leaveDlg = true }
+    if (leaveDlg) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { leaveDlg = false },
+        title = { Text(stringResource(R.string.fc_leave_title)) },
+        text = { Text(stringResource(R.string.fc_leave_body)) },
+        confirmButton = { Button({ leaveDlg = false; nav.pop() }) { Text(stringResource(R.string.fc_leave_ok)) } },
+        dismissButton = { androidx.compose.material3.TextButton({ leaveDlg = false }) { Text(stringResource(R.string.cancel)) } },
+    )
     if (pickFace) FacePickerDialog(
         selected = prefs.faceSel,
         onPick = { prefs.faceSel = it; pickFace = false; result?.recycle(); result = null; resultView = null },
@@ -219,7 +229,7 @@ fun FacesScreen(nav: Nav) {
 
     Scaffold(topBar = {
         TopAppBar(
-            title = { AppTitle(26.sp, showBy = false) }, navigationIcon = { BackButton { nav.pop() } },
+            title = { AppTitle(26.sp, showBy = false) }, navigationIcon = { BackButton { leave() } },
             actions = { IconButton({ nav.push(Screen.FaceManager) }) { Icon(Icons.Default.Face, stringResource(R.string.fc_manage)) } },
         )
     }) { pad ->
@@ -257,7 +267,7 @@ fun FacesScreen(nav: Nav) {
                 }
                 if (busy) Column(
                     Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color.Black.copy(alpha = 0.6f)).padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp), horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(statusText, color = Color.White, style = MaterialTheme.typography.titleSmall)
                     if (scanning) LinearProgressIndicator(Modifier.fillMaxWidth()) else LinearProgressIndicator({ progress }, Modifier.fillMaxWidth())

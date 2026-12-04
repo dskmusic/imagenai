@@ -325,4 +325,7 @@
     <string name="backup_done_title">Imported</string>
     <string name="backup_done_body">Settings and faces imported. The app restarts to apply them.</string>
     <string name="backup_restart">Restart</string>
+    <string name="fc_leave_title">Discard the result?</string>
+    <string name="fc_leave_body">The swapped photo has not been saved. If you leave, it will be lost.</string>
+    <string name="fc_leave_ok">Leave</string>
 </resources>

@@ -325,4 +325,7 @@
     <string name="backup_done_title">Importado</string>
     <string name="backup_done_body">Ajustes y caras importados. La app se reinicia para aplicarlos.</string>
     <string name="backup_restart">Reiniciar</string>
+    <string name="fc_leave_title">¿Descartar el resultado?</string>
+    <string name="fc_leave_body">La foto con las caras cambiadas no se ha guardado. Si sales, se perderá.</string>
+    <string name="fc_leave_ok">Salir</string>
 </resources>
