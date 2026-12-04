@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.AutoFixHigh
@@ -49,6 +50,10 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -243,7 +248,10 @@ private fun ExtendContent(vm: EditorViewModel, busy: Boolean) {
 internal fun FloatingAction(vm: EditorViewModel, modifier: Modifier) {
     val busy = vm.busyRes != null
     val generative = vm.prompt.isNotBlank()
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    var faceDlg by remember { mutableStateOf(false) }
+    if (faceDlg) EditorFaceDialog({ faceDlg = false }) { id, restore -> faceDlg = false; vm.swapFaces(id, restore) }
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.material3.FilledTonalIconButton({ faceDlg = true }, enabled = !busy) { Icon(Icons.Default.Face, stringResource(R.string.ed_face)) }
         if (vm.mode == Mode.FILL) {
             Button({ vm.fill() }, enabled = !busy) {
                 Icon(if (generative) Icons.Default.AutoAwesome else Icons.Default.AutoFixHigh, null)

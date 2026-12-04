@@ -217,7 +217,7 @@ class CreateViewModel(app: Application) : AndroidViewModel(app) {
             src.forEachIndexed { i, b ->
                 if (faces[i].isEmpty()) return@forEachIndexed
                 try {
-                    out[i] = FaceSwap.swap(b, ident, files, faces[i], 1f, cancelled).first
+                    out[i] = FaceSwap.swap(b, files, faces[i].map { it to ident }, 1f, cancelled).first
                 } catch (e: CancellationException) { throw e
                 } catch (e: Throwable) { android.util.Log.e("ImagenAI", "swap in create", e) }   // se conserva la imagen original
                 prog(0.2f + 0.8f * (i + 1) / src.size)
@@ -273,10 +273,23 @@ class CreateViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Borra una imagen del historial y de la tanda que se ve. */
-    fun delete(e: GenEntry) {
-        hist.remove(e)
-        results.removeAll { it.entry.id == e.id }
+    private var removedResults = emptyList<Pair<Int, GenResult>>()
+
+    fun delete(e: GenEntry) = delete(listOf(e))
+
+    /** Borra del historial y de la tanda que se ve, con opción de deshacer unos segundos ([undoDelete]). */
+    fun delete(es: List<GenEntry>) {
+        val ids = es.map { it.id }.toSet()
+        removedResults = results.withIndex().filter { it.value.entry.id in ids }.map { it.index to it.value }
+        hist.softRemove(es)
+        results.removeAll { it.entry.id in ids }
         selected = selected.coerceIn(0, (results.size - 1).coerceAtLeast(0))
+    }
+
+    fun undoDelete() {
+        hist.undo()
+        removedResults.forEach { (i, r) -> results.add(i.coerceAtMost(results.size), r) }
+        removedResults = emptyList()
     }
 
     fun metaOf(r: GenResult) = GenMeta(r.entry.prompt, r.entry.seed, r.entry.model, r.entry.steps)

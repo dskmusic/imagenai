@@ -333,4 +333,23 @@
     <string name="vae_fast_label">Fast VAE (TAESD)</string>
     <string name="xnn_split">Optimized threads (acceleration)</string>
     <string name="xnn_split_hint">Only with acceleration on: 1 thread in the ONNX session and the rest in XNNPACK, so they do not compete. Turn off to compare with the previous split.</string>
+    <string name="fc_simple">Simple mode</string>
+    <string name="fc_simple_title">Photo of the face</string>
+    <string name="fc_none_face">Do not change</string>
+    <string name="fc_src_gallery">Gallery</string>
+    <string name="fc_src_camera">Camera</string>
+    <string name="fc_tap_face">Tap the face you want to use</string>
+    <string name="fc_tap_hint">Tap the faces in the photo to choose which ones to change</string>
+    <string name="fc_all_btn">All</string>
+    <string name="fc_no_face_src">No face detected in that photo</string>
+    <string name="fc_reading">Reading the face…</string>
+    <string name="fc_back_photo">Back to the photo</string>
+    <string name="busy_swap">Swapping faces</string>
+    <string name="err_no_face_edit">No faces found (in the selection)</string>
+    <string name="ed_face">Swap face</string>
+    <string name="ed_face_hint">Changes the faces inside the selection; with no selection, all of them.</string>
+    <string name="ed_face_apply">Swap</string>
+    <string name="archive_saved_n">%1$d images saved</string>
+    <string name="image_deleted">Image deleted</string>
+    <string name="images_deleted">%1$d images deleted</string>
 </resources>

@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.Face
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -28,7 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -123,7 +124,18 @@ fun FacesScreen(nav: Nav) {
     var result by remember { mutableStateOf<Bitmap?>(null) }
     var resultView by remember { mutableStateOf<ImageBitmap?>(null) }
     var viewer by remember { mutableStateOf(false) }
-    var all by remember { mutableStateOf(false) }
+    var dstDlg by remember { mutableStateOf(false) }               // diálogo galería/cámara para la foto destino
+    var srcDlg by remember { mutableStateOf(false) }               // idem para la foto de la cara (modo simple)
+    var simpleIdent by remember { mutableStateOf<FloatArray?>(null) }
+    var simpleThumb by remember { mutableStateOf<ImageBitmap?>(null) }
+    var srcView by remember { mutableStateOf<ImageBitmap?>(null) }
+    var srcScan by remember { mutableStateOf<List<ScanFace>>(emptyList()) }
+    var tapPick by remember { mutableStateOf<Pair<ImageBitmap, List<ScanFace>>?>(null) }
+    val tapQueue = remember { java.util.concurrent.LinkedBlockingQueue<Int>() }
+    val assign = remember { androidx.compose.runtime.mutableStateMapOf<Int, String>() }   // cara de la foto → cara guardada (o SIMPLE) que se le pone
+    var assignDlg by remember { mutableStateOf(-1) }
+    var camTarget by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
+    var camUri by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<android.net.Uri?>(null) }
     var restore by remember { mutableFloatStateOf(1f) }
     var info by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -154,32 +166,78 @@ fun FacesScreen(nav: Nav) {
         }
     }
 
-    val pickDst = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) work { f ->
-            val t0 = System.nanoTime()
-            statusText = ctx.getString(R.string.fc_scanning); scanning = true
-            val bmp = ImageIO.decode(ctx, uri)
-            result?.recycle(); result = null; resultView = null; info = null
-            dst?.recycle(); dst = bmp; dstView = shrink(bmp, 1600); dstThumb = null; detected = emptyList(); scan = emptyList()
-            val det = FaceSwap.detect(bmp, f)
-            val wait = 1700 - (System.nanoTime() - t0) / 1_000_000          // el barrido se ve al menos un momento
-            if (wait > 0) Thread.sleep(wait)
-            detected = det; scan = scanFaces(det, bmp.width, bmp.height)
-            Thread.sleep(1500)                                              // se deja ver cómo aparecen los puntos
-            dstThumb = FaceSwap.framed(bmp, det.map { it.box }, 480, 300).asImageBitmap()
-            if (det.isEmpty()) error = ctx.getString(R.string.fc_no_face_dest)
+    fun identityOf(id: String): FloatArray? = if (id == SIMPLE) simpleIdent else runCatching { store.identity(id) }.getOrNull()
+
+    /** Foto destino: escaneo con efecto, detección y miniatura encuadrada. Con una sola cara y una cara elegida, se asigna sola. */
+    fun loadDst(uri: android.net.Uri) = work { f ->
+        val t0 = System.nanoTime()
+        statusText = ctx.getString(R.string.fc_scanning); scanning = true
+        val bmp = ImageIO.decode(ctx, uri)
+        result?.recycle(); result = null; resultView = null; info = null; assign.clear()
+        dst?.recycle(); dst = bmp; dstView = shrink(bmp, 1600); dstThumb = null; detected = emptyList(); scan = emptyList()
+        val det = FaceSwap.detect(bmp, f)
+        val wait = 1700 - (System.nanoTime() - t0) / 1_000_000          // el barrido se ve al menos un momento
+        if (wait > 0) Thread.sleep(wait)
+        detected = det; scan = scanFaces(det, bmp.width, bmp.height)
+        if (det.size == 1 && prefs.faceSel.isNotEmpty() && identityOf(prefs.faceSel) != null) assign[0] = prefs.faceSel
+        Thread.sleep(1500)                                              // se deja ver cómo aparecen los puntos
+        dstThumb = FaceSwap.framed(bmp, det.map { it.box }, 480, 300).asImageBitmap()
+        if (det.isEmpty()) error = ctx.getString(R.string.fc_no_face_dest)
+    }
+
+    /** Modo simple: la cara sale de una foto (se toca cuál si hay varias) y no se guarda; solo se usa para este cambio. */
+    fun loadSrc(uri: android.net.Uri) = work { f ->
+        val t0 = System.nanoTime()
+        statusText = ctx.getString(R.string.fc_scanning); scanning = true
+        val bmp = ImageIO.decode(ctx, uri)
+        srcView = shrink(bmp, 1600); srcScan = emptyList()
+        val det = FaceSwap.detect(bmp, f)
+        val wait = 1700 - (System.nanoTime() - t0) / 1_000_000
+        if (wait > 0) Thread.sleep(wait)
+        if (det.isEmpty()) { error = ctx.getString(R.string.fc_no_face_src); srcView = null; bmp.recycle(); return@work }
+        srcScan = scanFaces(det, bmp.width, bmp.height); scanning = false
+        Thread.sleep(1500)
+        var idx = 0
+        if (det.size > 1) {
+            tapQueue.clear(); tapPick = srcView!! to srcScan
+            idx = tapQueue.take(); tapPick = null                        // espera a que el usuario toque una cara (-1 = cancelar)
+            if (idx < 0) { srcView = null; bmp.recycle(); return@work }
         }
+        statusText = ctx.getString(R.string.fc_reading)
+        val crop = FaceSwap.framed(bmp, listOf(det[idx].box), 640, 640)    // recorte centrado en esa cara: es la principal para identities()
+        val ident = FaceSwap.identities(crop, f); crop.recycle()
+        simpleIdent = ident; simpleThumb = FaceSwap.framed(bmp, listOf(det[idx].box), 256, 256).asImageBitmap()
+        prefs.faceSel = SIMPLE
+        srcView = null; bmp.recycle()
+        result?.recycle(); result = null; resultView = null
+        if (detected.size == 1 && dst != null) assign[0] = SIMPLE
+    }
+
+    val pickDst = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) loadDst(uri) }
+    val pickSrc = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) loadSrc(uri) }
+    val takePic = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        val u = camUri
+        if (ok && u != null) { if (camTarget == 0) loadDst(u) else loadSrc(u) }
+    }
+    /** Cámara del sistema: la foto se guarda en la caché de la app (FileProvider) y se borra al hacer la siguiente. */
+    fun camera(target: Int) {
+        camTarget = target
+        val dir = java.io.File(ctx.cacheDir, "camera").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
+        val u = androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".fileprovider", java.io.File(dir, "cam.jpg"))
+        camUri = u; takePic.launch(u)
     }
 
     fun run() {
-        val id = face?.id ?: return
         val d = dst ?: return
-        if (detected.isEmpty()) return
+        val order = detected.indices.filter { assign[it] != null }
+        if (order.isEmpty()) return
+        val ids = order.associateWith { assign[it]!! }
         work { f ->
-            val targets = if (all) detected else detected.take(1)
+            val cache = HashMap<String, FloatArray>()
+            val targets = order.mapNotNull { i -> ids[i]?.let { id -> (cache[id] ?: identityOf(id)?.also { cache[id] = it })?.let { detected[i] to it } } }
             val total = targets.size * (if (restore > 0f) 2 else 1)
-            val (res, s) = FaceSwap.swap(d, store.identity(id), f, targets, restore, { cancelled.get() }) { stp, a, b ->
-                active = if (stp == FaceSwap.FaceStep.SWAP || stp == FaceSwap.FaceStep.RESTORE) a - 1 else -1
+            val (res, s) = FaceSwap.swap(d, f, targets, restore, { cancelled.get() }) { stp, a, b ->
+                active = if ((stp == FaceSwap.FaceStep.SWAP || stp == FaceSwap.FaceStep.RESTORE) && a - 1 < order.size) order[a - 1] else -1
                 statusText = when (stp) {
                     FaceSwap.FaceStep.LOAD_SWAP -> ctx.getString(R.string.fc_load_swap)
                     FaceSwap.FaceStep.SWAP -> ctx.getString(R.string.fc_swapping, a, b)
@@ -198,31 +256,78 @@ fun FacesScreen(nav: Nav) {
         }
     }
 
-    var leaveDlg by remember { mutableStateOf(false) }
-    val leave = { if (result != null) leaveDlg = true else nav.pop() }
-    androidx.activity.compose.BackHandler(result != null) { leaveDlg = true }
-    if (leaveDlg) androidx.compose.material3.AlertDialog(
-        onDismissRequest = { leaveDlg = false },
+    /** Toque sobre una cara de la foto: sin asignar → se le pone la cara elegida; asignada → se elige otra o se quita. */
+    fun tapFace(i: Int) {
+        val cur = prefs.faceSel
+        if (assign[i] != null) assignDlg = i
+        else if (cur.isEmpty() || identityOf(cur) == null) error = ctx.getString(R.string.fc_hint_face)
+        else { error = null; assign[i] = cur }
+    }
+
+    var saveDialog by remember { mutableStateOf(false) }
+    fun toast(n: String?, w: Int, h: Int) = android.os.Handler(android.os.Looper.getMainLooper()).post {
+        android.widget.Toast.makeText(ctx, if (n != null) ctx.getString(R.string.saved_ok, "$n · ${w}×${h}") else ctx.getString(R.string.err_save), android.widget.Toast.LENGTH_LONG).show()
+    }
+    /** Guarda el resultado; con ampliación ×2/×4 (Real-ESRGAN) se hace como trabajo largo, con progreso y cancelar. */
+    val doSave = rememberSaveAction { o ->
+        val r = result
+        if (r != null) {
+            if (o.scale <= 1) scope.launch { val n = withContext(Dispatchers.IO) { ImageIO.save(ctx, r, o.format, o.quality, o.name, null) }; toast(n, r.width, r.height) }
+            else { viewer = false; work { _ ->
+                statusText = ctx.getString(R.string.busy_upscale)
+                val big = com.dskmusic.imagenai.ai.Upscale.run(ctx, r, o.scale, { prog(it) }, { cancelled.get() })
+                try { toast(ImageIO.save(ctx, big, o.format, o.quality, o.name, null), big.width, big.height) } finally { big.recycle() }
+            } }
+        }
+    }
+    if (saveDialog) result?.let { r -> SaveDialog(r.width, r.height, { saveDialog = false }) { o -> saveDialog = false; doSave(o) } }
+    var leaveAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val leave = { if (result != null) leaveAction = { nav.pop() } else nav.pop() }
+    androidx.activity.compose.BackHandler(result != null) { leaveAction = { nav.pop() } }
+    if (leaveAction != null) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { leaveAction = null },
         title = { Text(stringResource(R.string.fc_leave_title)) },
         text = { Text(stringResource(R.string.fc_leave_body)) },
-        confirmButton = { Button({ leaveDlg = false; nav.pop() }) { Text(stringResource(R.string.fc_leave_ok)) } },
-        dismissButton = { androidx.compose.material3.TextButton({ leaveDlg = false }) { Text(stringResource(R.string.cancel)) } },
+        confirmButton = { Button({ val a = leaveAction; leaveAction = null; a?.invoke() }) { Text(stringResource(R.string.fc_leave_ok)) } },
+        dismissButton = { androidx.compose.material3.TextButton({ leaveAction = null }) { Text(stringResource(R.string.cancel)) } },
     )
     if (pickFace) FacePickerDialog(
         selected = prefs.faceSel,
-        onPick = { prefs.faceSel = it; pickFace = false; result?.recycle(); result = null; resultView = null },
+        onPick = { prefs.faceSel = it; pickFace = false; result?.recycle(); result = null; resultView = null; if (detected.size == 1 && dst != null) assign[0] = it },
         onManage = { pickFace = false; nav.push(Screen.FaceManager) },
         onDismiss = { pickFace = false },
+        simpleThumb = simpleThumb,
+        onSimple = {
+            pickFace = false
+            // sin foto de modo simple, o ya elegido (= cambiarla): se pide la foto; si no, se vuelve a usar la anterior
+            if (simpleIdent == null || prefs.faceSel == SIMPLE) srcDlg = true
+            else { prefs.faceSel = SIMPLE; result?.recycle(); result = null; resultView = null; if (detected.size == 1 && dst != null) assign[0] = SIMPLE }
+        },
     )
+    if (assignDlg >= 0) FacePickerDialog(
+        selected = assign[assignDlg] ?: "",
+        onPick = { assign[assignDlg] = it; assignDlg = -1 },
+        onManage = { assignDlg = -1; nav.push(Screen.FaceManager) },
+        onDismiss = { assignDlg = -1 },
+        simpleThumb = simpleThumb,
+        onSimple = if (simpleIdent != null) ({ assign[assignDlg] = SIMPLE; assignDlg = -1 }) else null,
+        onNone = { assign.remove(assignDlg); assignDlg = -1 },
+    )
+    if (dstDlg) PhotoSourceDialog(
+        stringResource(R.string.fc_dest),
+        onGallery = { dstDlg = false; pickDst.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+        onCamera = { dstDlg = false; camera(0) }, onDismiss = { dstDlg = false },
+    )
+    if (srcDlg) PhotoSourceDialog(
+        stringResource(R.string.fc_simple_title),
+        onGallery = { srcDlg = false; pickSrc.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+        onCamera = { srcDlg = false; camera(1) }, onDismiss = { srcDlg = false },
+    )
+    tapPick?.let { (img, fc) -> FaceTapDialog(img, fc, { tapQueue.put(it) }, { tapQueue.put(-1) }) }
     val res = result
     if (viewer && res != null) FaceViewer(
         res, dst,
-        onSave = {
-            scope.launch {
-                val n = withContext(Dispatchers.IO) { ImageIO.save(ctx, res, prefs.exportFormat, prefs.exportQuality) }
-                android.widget.Toast.makeText(ctx, if (n != null) ctx.getString(R.string.saved_ok, "$n · ${res.width}×${res.height}") else ctx.getString(R.string.err_save), android.widget.Toast.LENGTH_LONG).show()
-            }
-        },
+        onSave = { saveDialog = true },
         onShare = { scope.launch { withContext(Dispatchers.IO) { ImageIO.shareIntent(ctx, res, prefs.exportFormat, prefs.exportQuality, null) }?.let { ctx.startActivity(it) } } },
         onClose = { viewer = false },
     )
@@ -236,12 +341,15 @@ fun FacesScreen(nav: Nav) {
         Column(Modifier.padding(pad).padding(start = 16.dp, end = 16.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             FaceModelsBar()
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                PickSlot(stringResource(R.string.fc_face), null, face, ready && !busy, Modifier.weight(1f)) { pickFace = true }
-                PickSlot(stringResource(R.string.fc_dest), dstThumb, null, ready && !busy, Modifier.weight(1f)) { pickDst.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+                val simpleOn = prefs.faceSel == SIMPLE && simpleIdent != null
+                PickSlot(stringResource(if (simpleOn) R.string.fc_simple else R.string.fc_face), if (simpleOn) simpleThumb else null, face, ready && !busy, Modifier.weight(1f)) { pickFace = true }
+                PickSlot(stringResource(R.string.fc_dest), dstThumb, null, ready && !busy, Modifier.weight(1f)) { dstDlg = true }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.fc_all), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                Switch(all, { all = it }, enabled = !busy)
+                Text(stringResource(R.string.fc_tap_hint), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant, maxLines = 2)
+                TextButton({ prefs.faceSel.takeIf { it.isNotEmpty() && identityOf(it) != null }?.let { id -> detected.indices.forEach { assign[it] = id } } }, enabled = !busy && detected.size > 1 && prefs.faceSel.isNotEmpty() && resultView == null) {
+                    Text(stringResource(R.string.fc_all_btn))
+                }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.fc_restore, (restore * 100).toInt()), Modifier.padding(end = 12.dp), style = MaterialTheme.typography.bodyMedium)
@@ -250,18 +358,20 @@ fun FacesScreen(nav: Nav) {
 
             // Zona principal: escáner mientras se trabaja con la foto; después el resultado (toca para ampliar)
             Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(20.dp)).background(cs.surfaceVariant.copy(alpha = 0.5f)), contentAlignment = Alignment.Center) {
-                val rv = resultView; val dv = dstView
+                val rv = resultView; val dv = dstView; val sv = srcView
                 when {
+                    sv != null -> ScanView(sv, srcScan, scanning, -1, Modifier.fillMaxSize())
                     rv != null -> Box(Modifier.fillMaxSize().clickable { viewer = true }) {
                         Image(rv, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                        androidx.compose.material3.FilledTonalIconButton({ leaveAction = { result?.recycle(); result = null; resultView = null } }, Modifier.align(Alignment.TopEnd).padding(8.dp)) { Icon(Icons.Default.Close, stringResource(R.string.fc_back_photo)) }
                         Text(
                             stringResource(R.string.fc_tap_zoom), Modifier.align(Alignment.BottomCenter).padding(8.dp).background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 4.dp),
                             style = MaterialTheme.typography.labelMedium, color = Color.White,
                         )
                     }
-                    dv != null -> ScanView(dv, scan, scanning, active, Modifier.fillMaxSize())
+                    dv != null -> ScanView(dv, scan, scanning, active, Modifier.fillMaxSize(), assigned = assign.keys.toSet(), onTap = if (busy) null else ({ i -> tapFace(i) }))
                     else -> Text(
-                        stringResource(if (face == null) R.string.fc_hint_face else R.string.fc_hint_dest), Modifier.padding(24.dp),
+                        stringResource(if (prefs.faceSel.isEmpty()) R.string.fc_hint_face else R.string.fc_hint_dest), Modifier.padding(24.dp),
                         style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant, textAlign = TextAlign.Center,
                     )
                 }
@@ -277,7 +387,7 @@ fun FacesScreen(nav: Nav) {
 
             error?.let { Text(it, color = cs.error, style = MaterialTheme.typography.bodySmall) }
             info?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant) }
-            Button({ run() }, enabled = ready && !busy && face != null && dst != null && detected.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
+            Button({ run() }, enabled = ready && !busy && dst != null && assign.isNotEmpty() && resultView == null, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.fc_run))
             }
         }

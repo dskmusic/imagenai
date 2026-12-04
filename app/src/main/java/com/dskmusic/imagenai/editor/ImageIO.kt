@@ -131,6 +131,22 @@ object ImageIO {
     }
 
     /** Intent de compartir (FileProvider); la imagen se escribe en la caché. */
+    /** Varias imágenes a la vez: [get] da la imagen n.º i (con sus metadatos) y se recicla tras escribirla. */
+    fun shareMany(ctx: Context, n: Int, fmt: Int, quality: Int, get: (Int) -> Pair<Bitmap, Map<String, String>?>?): Intent? = try {
+        val (_, mime, ext) = format(fmt)
+        val dir = File(ctx.cacheDir, "shared").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
+        val uris = ArrayList<Uri>()
+        for (i in 0 until n) {
+            val (b, meta) = get(i) ?: continue
+            val f = File(dir, "ImagenAI_${i + 1}.$ext")
+            f.outputStream().use { write(b, fmt, quality, it, meta) }
+            b.recycle()
+            uris.add(FileProvider.getUriForFile(ctx, ctx.packageName + ".fileprovider", f))
+        }
+        if (uris.isEmpty()) null
+        else Intent.createChooser(Intent(Intent.ACTION_SEND_MULTIPLE).setType(mime).putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), null)
+    } catch (_: Exception) { null }
+
     fun shareIntent(ctx: Context, b: Bitmap, fmt: Int, quality: Int, meta: Map<String, String>? = null): Intent? = try {
         val (_, mime, ext) = format(fmt)
         val dir = File(ctx.cacheDir, "shared").apply { mkdirs(); listFiles()?.forEach { it.delete() } }

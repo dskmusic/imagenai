@@ -299,25 +299,27 @@ object FaceSwap {
     enum class FaceStep { LOAD_SWAP, SWAP, LOAD_RESTORE, RESTORE }
 
     /**
-     * Pone la identidad [ident] en las caras [targets] (ya detectadas en [src]) y las restaura con GFPGAN en la proporción [restore] (0..1;
+     * Pone en cada cara de [targets] (ya detectadas en [src]) su identidad (cara, identidad) y las restaura con GFPGAN en la proporción [restore] (0..1;
      * 0 = solo el cambio). Devuelve la imagen nueva. [step] avisa de cada paso (paso, n.º de cara, total); [cancelled] se mira entre pasos.
      * Un solo modelo grande cargado a la vez: inswapper (554 MB) → se libera → GFPGAN (337 MB).
      */
     fun swap(
-        src: Bitmap, ident: FloatArray, f: FaceFiles, targets: List<Face>, restore: Float,
+        src: Bitmap, f: FaceFiles, targets: List<Pair<Face, FloatArray>>, restore: Float,
         cancelled: () -> Boolean = { false }, step: (FaceStep, Int, Int) -> Unit = { _, _, _ -> },
     ): Pair<Bitmap, SwapStats> {
         Ort.release("frec"); Ort.release("fdet")
         step(FaceStep.LOAD_SWAP, 0, targets.size)
         val t0 = System.nanoTime()
-        val lat = latent(ident, emap(f.emap))
+        val em = emap(f.emap)
+        val lats = HashMap<FloatArray, FloatArray>()   // una identidad por cara destino (distintas caras guardadas en la misma foto)
         val s = Ort.session("fswp", "swap", f.swap, f.accel)
         val names = s.inputNames.toList()
         val tpl = FloatArray(10) { ARC[it] * 128f / 112f }
         val out = src.copy(Bitmap.Config.ARGB_8888, true)
         var ram = 0L
         fun sample() { ram = maxOf(ram, android.os.Debug.getNativeHeapAllocatedSize() shr 20) }
-        for ((n, face) in targets.withIndex()) {
+        for ((n, tgt) in targets.withIndex()) {
+            val face = tgt.first; val lat = lats.getOrPut(tgt.second) { latent(tgt.second, em) }
             if (cancelled()) throw java.util.concurrent.CancellationException()
             step(FaceStep.SWAP, n + 1, targets.size)
             val m = similarity(face.kps, tpl)
@@ -336,7 +338,8 @@ object FaceSwap {
             step(FaceStep.LOAD_RESTORE, 0, targets.size)
             val t1 = System.nanoTime()
             val g = Ort.session("fswp", "restore", f.restore, f.accel)      // mismo hueco: cierra el intercambiador antes de cargar GFPGAN
-            for ((n, face) in targets.withIndex()) {
+            for ((n, tgt) in targets.withIndex()) {
+                val face = tgt.first
                 if (cancelled()) throw java.util.concurrent.CancellationException()
                 step(FaceStep.RESTORE, n + 1, targets.size)
                 val m = similarity(face.kps, FFHQ)

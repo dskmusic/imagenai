@@ -118,7 +118,6 @@ fun CreateScreen(vm: CreateViewModel, editor: EditorViewModel, nav: Nav) {
     val mm = ImagenAIApp.models
     var saveDialog by remember { mutableStateOf(false) }
     var viewer by remember { mutableStateOf(false) }
-    var delEntry by remember { mutableStateOf<GenEntry?>(null) }
     val doSave = rememberSaveAction { vm.save(it) }
     var pickFace by remember { mutableStateOf(false) }
     var renameDlg by remember { mutableStateOf(false) }
@@ -183,15 +182,6 @@ fun CreateScreen(vm: CreateViewModel, editor: EditorViewModel, nav: Nav) {
         )
     }
 
-    delEntry?.let { e ->
-        AlertDialog(
-            onDismissRequest = { delEntry = null },
-            title = { Text(stringResource(R.string.history_delete_title)) },
-            text = { Text(stringResource(R.string.history_delete_body)) },
-            confirmButton = { Button({ vm.delete(e); delEntry = null }) { Text(stringResource(R.string.delete)) } },
-            dismissButton = { TextButton({ delEntry = null }) { Text(stringResource(R.string.cancel)) } },
-        )
-    }
 
     if (viewer) {
         if (vm.results.isEmpty()) viewer = false
@@ -199,7 +189,7 @@ fun CreateScreen(vm: CreateViewModel, editor: EditorViewModel, nav: Nav) {
             vm.results.map { it.entry }, vm.selected, busy = vm.busyRes != null,
             onShare = { r -> vm.selected = vm.results.indexOfFirst { it.entry.id == r.entry.id }.coerceAtLeast(0); vm.share { ctx.startActivity(it) } },
             onSave = { r -> vm.selected = vm.results.indexOfFirst { it.entry.id == r.entry.id }.coerceAtLeast(0); saveDialog = true },
-            onReuse = null, onRename = { e, n -> vm.rename(e, n) }, onDelete = { e -> vm.delete(e) }, onClose = { viewer = false },
+            onReuse = null, onRename = { e, n -> vm.rename(e, n) }, onDelete = { e -> vm.delete(e) }, onUndo = { vm.undoDelete() }, onClose = { viewer = false },
         )
     }
 
@@ -285,7 +275,7 @@ fun CreateScreen(vm: CreateViewModel, editor: EditorViewModel, nav: Nav) {
                                 r.bmp.asImageBitmap(), null,
                                 Modifier.size(72.dp).clip(RoundedCornerShape(10.dp))
                                     .border(if (i == vm.selected) BorderStroke(3.dp, MaterialTheme.colorScheme.primary) else BorderStroke(0.dp, Color.Transparent), RoundedCornerShape(10.dp))
-                                    .combinedClickable(onLongClick = { delEntry = r.entry }, onClick = { vm.selected = i }),
+                                    .combinedClickable(onLongClick = { vm.delete(r.entry) }, onClick = { vm.selected = i }),
                                 contentScale = ContentScale.Crop,
                             )
                         }
@@ -310,11 +300,12 @@ fun CreateScreen(vm: CreateViewModel, editor: EditorViewModel, nav: Nav) {
                     }
                     Text(stringResource(R.string.history_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     LazyRow(state = histState, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(hist.toList(), key = { it.id }) { e -> HistThumb(e, onLong = { delEntry = e }) { vm.load(e) } }
+                        items(hist.toList(), key = { it.id }) { e -> HistThumb(e, onLong = { vm.delete(e) }) { vm.load(e) } }
                     }
                 }
                 Spacer(Modifier.height(16.dp))
             }
+            UndoBar(Modifier.align(Alignment.BottomCenter)) { vm.undoDelete() }
             // Aviso centrado: a nivel de pantalla, no intercepta toques.
             AnimatedVisibility(toastShown, Modifier.align(Alignment.Center), enter = fadeIn(), exit = fadeOut()) {
                 val m = vm.msg
@@ -341,7 +332,7 @@ private fun ActionBtn(icon: androidx.compose.ui.graphics.vector.ImageVector, lab
 @Composable
 internal fun ImageViewer(
     entries: List<GenEntry>, start: Int, busy: Boolean,
-    onShare: (GenResult) -> Unit, onSave: (GenResult) -> Unit, onReuse: ((GenResult) -> Unit)?, onRename: (GenEntry, String) -> Unit, onDelete: (GenEntry) -> Unit, onClose: () -> Unit,
+    onShare: (GenResult) -> Unit, onSave: (GenResult) -> Unit, onReuse: ((GenResult) -> Unit)?, onRename: (GenEntry, String) -> Unit, onDelete: (GenEntry) -> Unit, onUndo: () -> Unit, onClose: () -> Unit,
 ) {
     Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val pager = androidx.compose.foundation.pager.rememberPagerState(start.coerceIn(0, (entries.size - 1).coerceAtLeast(0))) { entries.size }
@@ -350,7 +341,6 @@ internal fun ImageViewer(
         var size by remember { mutableStateOf(IntSize.Zero) }
         var cur by remember { mutableStateOf<GenResult?>(null) }
         var renaming by remember { mutableStateOf(false) }
-        var confirmDel by remember { mutableStateOf(false) }
         LaunchedEffect(pager.currentPage) { scale = 1f; off = Offset.Zero }
         fun clamp(o: Offset, s: Float): Offset {
             val mx = size.width * (s - 1f) / 2f; val my = size.height * (s - 1f) / 2f
@@ -390,18 +380,12 @@ internal fun ImageViewer(
                     )
                 } ?: Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Color.White) }
             }
+            UndoBar(Modifier.align(Alignment.BottomCenter).padding(bottom = 150.dp), onUndo)
             val e = entries.getOrNull(pager.currentPage)
             if (e != null) Column(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color(0x99000000)).navigationBarsPadding().padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (confirmDel) AlertDialog(
-                    onDismissRequest = { confirmDel = false },
-                    title = { Text(stringResource(R.string.history_delete_title)) },
-                    text = { Text(stringResource(R.string.history_delete_body)) },
-                    confirmButton = { Button({ confirmDel = false; onDelete(e) }) { Text(stringResource(R.string.delete)) } },
-                    dismissButton = { TextButton({ confirmDel = false }) { Text(stringResource(R.string.cancel)) } },
-                )
                 if (renaming) RenameDialog(e.name, { renaming = false }) { onRename(e, it); renaming = false }
                 Text(if (e.name.isEmpty()) e.prompt else "${e.name} - ${e.prompt}", color = Color.White, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 Text("${pager.currentPage + 1}/${entries.size} · ${stringResource(R.string.seed)}: ${e.seed}${if (e.ms > 0) " · %.1f s".format(e.ms / 1000f) else ""}${if (e.vae >= 0) " · " + stringResource(if (e.vae == 1) R.string.vae_full_label else R.string.vae_fast_label) else ""}", color = Color(0xCCFFFFFF), style = MaterialTheme.typography.labelMedium)
@@ -412,7 +396,7 @@ internal fun ImageViewer(
                     FilledTonalIconButton({ renaming = true }) { Icon(Icons.Default.DriveFileRenameOutline, stringResource(R.string.fm_rename)) }
                     if (onReuse != null) FilledTonalIconButton({ r?.let(onReuse) }, enabled = r != null) { Icon(Icons.Default.AutoAwesome, stringResource(R.string.archive_reuse)) }
                     Spacer(Modifier.weight(1f))
-                    FilledTonalIconButton({ confirmDel = true }) { Icon(Icons.Default.Delete, stringResource(R.string.delete)) }
+                    FilledTonalIconButton({ onDelete(e) }) { Icon(Icons.Default.Delete, stringResource(R.string.delete)) }
                     FilledTonalIconButton(onClose) { Icon(Icons.Default.Close, stringResource(R.string.close)) }
                 }
             }

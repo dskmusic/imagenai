@@ -28,6 +28,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.filled.AddPhotoAlternate
+import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -48,6 +52,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -95,6 +100,10 @@ internal fun scanFaces(faces: List<FaceSwap.Face>, w: Int, h: Int) = faces.map {
 
 private val Cyan = Color(0xFF00E5FF)
 private val Pink = Color(0xFFFF4081)
+private val Green = Color(0xFF69F0AE)
+
+/** Id especial de "cara" para el modo simple (la cara sale de una foto, sin guardarla). */
+const val SIMPLE = "simple"
 private val LINKS = intArrayOf(0, 1, 0, 2, 1, 2, 2, 3, 2, 4, 3, 4)     // malla: ojos-nariz-boca
 
 /**
@@ -102,13 +111,27 @@ private val LINKS = intArrayOf(0, 1, 0, 2, 1, 2, 2, 3, 2, 4, 3, 4)     // malla:
  * que aparecen uno a uno. La cara [active] (la que se está procesando) va en rosa.
  */
 @Composable
-fun ScanView(img: ImageBitmap, faces: List<ScanFace>, scanning: Boolean, active: Int, modifier: Modifier = Modifier) {
+fun ScanView(img: ImageBitmap, faces: List<ScanFace>, scanning: Boolean, active: Int, modifier: Modifier = Modifier, assigned: Set<Int> = emptySet(), onTap: ((Int) -> Unit)? = null) {
     val inf = rememberInfiniteTransition(label = "scan")
     val sweep by inf.animateFloat(0f, 1f, infiniteRepeatable(tween(1600, easing = LinearEasing), RepeatMode.Reverse), label = "sweep")
     val pulse by inf.animateFloat(0f, 1f, infiniteRepeatable(tween(1000, easing = LinearEasing)), label = "pulse")
     val reveal = remember { Animatable(0f) }
     LaunchedEffect(faces) { reveal.snapTo(0f); if (faces.isNotEmpty()) reveal.animateTo(1f, tween(1500, easing = LinearEasing)) }
-    Box(modifier.clip(RoundedCornerShape(20.dp)).background(Color.Black)) {
+    Box(
+        modifier.clip(RoundedCornerShape(20.dp)).background(Color.Black).then(
+            if (onTap == null) Modifier else Modifier.pointerInput(faces, img) {
+                detectTapGestures { p ->
+                    // la foto se dibuja con ContentScale.Fit: se pasa el toque a coordenadas normalizadas de la foto
+                    val s = minOf(size.width / img.width.toFloat(), size.height / img.height.toFloat())
+                    val w = img.width * s; val h = img.height * s
+                    val nx = (p.x - (size.width - w) / 2) / w; val ny = (p.y - (size.height - h) / 2) / h
+                    val hit = faces.withIndex().filter { (_, f) -> nx in (f.box[0] - 0.02f)..(f.box[2] + 0.02f) && ny in (f.box[1] - 0.02f)..(f.box[3] + 0.02f) }
+                        .minByOrNull { (_, f) -> (f.box[2] - f.box[0]) * (f.box[3] - f.box[1]) }   // si se solapan, la más pequeña
+                    if (hit != null) onTap(hit.index)
+                }
+            },
+        ),
+    ) {
         Image(img, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
         Canvas(Modifier.fillMaxSize()) {
             val s = minOf(size.width / img.width, size.height / img.height)
@@ -125,8 +148,9 @@ fun ScanView(img: ImageBitmap, faces: List<ScanFace>, scanning: Boolean, active:
             }
             val r = reveal.value
             faces.forEachIndexed { fi, f ->
-                val col = if (fi == active) Pink else Cyan
+                val col = if (fi == active) Pink else if (fi in assigned) Green else Cyan
                 val x0 = ox + f.box[0] * w; val y0 = oy + f.box[1] * h; val x1 = ox + f.box[2] * w; val y1 = oy + f.box[3] * h
+                if (fi in assigned) drawRect(Green.copy(alpha = 0.16f), Offset(x0, y0), Size(x1 - x0, y1 - y0))
                 val len = minOf(x1 - x0, y1 - y0) * 0.28f * r
                 val sw = (if (fi == active) 3.5f else 2.5f) * dp
                 fun corner(cx: Float, cy: Float, dx: Float, dy: Float) {
@@ -239,14 +263,20 @@ fun FaceModelsBar() {
 
 /** Elegir una cara guardada (fila de miniaturas con nombre); permite ir a gestionarlas. */
 @Composable
-fun FacePickerDialog(selected: String, onPick: (String) -> Unit, onManage: () -> Unit, onDismiss: () -> Unit) {
+fun FacePickerDialog(
+    selected: String, onPick: (String) -> Unit, onManage: () -> Unit, onDismiss: () -> Unit,
+    simpleThumb: ImageBitmap? = null, onSimple: (() -> Unit)? = null, onNone: (() -> Unit)? = null,
+) {
     val items = ImagenAIApp.faces.items
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.fm_pick_title)) },
         text = {
-            if (items.isEmpty()) Text(stringResource(R.string.fc_none_saved))
+            if (items.isEmpty() && onSimple == null && onNone == null) Text(stringResource(R.string.fc_none_saved))
             else LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                // "caras" especiales: no cambiar (solo al asignar a una cara de la foto) y modo simple (la cara sale de una foto)
+                if (onNone != null) item { SpecialFace(Icons.Default.Block, stringResource(R.string.fc_none_face), null, false, onNone) }
+                if (onSimple != null) item { SpecialFace(Icons.Default.PhotoCamera, stringResource(R.string.fc_simple), simpleThumb, selected == SIMPLE, onSimple) }
                 items(items, key = { it.id }) { f ->
                     Column(Modifier.clickable { onPick(f.id) }, horizontalAlignment = Alignment.CenterHorizontally) {
                         FaceThumb(f, 72.dp, f.id == selected)
@@ -257,5 +287,78 @@ fun FacePickerDialog(selected: String, onPick: (String) -> Unit, onManage: () ->
         },
         confirmButton = { Button(onManage) { Text(stringResource(R.string.fc_manage)) } },
         dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.close)) } },
+    )
+}
+
+@Composable
+private fun SpecialFace(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, thumb: ImageBitmap?, selected: Boolean, onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Column(Modifier.clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            Modifier.size(72.dp).clip(CircleShape).background(cs.surfaceVariant).then(if (selected) Modifier.border(3.dp, cs.primary, CircleShape) else Modifier),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (thumb != null) Image(thumb, label, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else Icon(icon, null, Modifier.size(34.dp), tint = cs.onSurfaceVariant)
+        }
+        Text(label, Modifier.padding(top = 4.dp).size(width = 72.dp, height = 20.dp), style = MaterialTheme.typography.labelMedium, maxLines = 1, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    }
+}
+
+/** De dónde sale una foto: galería o cámara del sistema. */
+@Composable
+fun PhotoSourceDialog(title: String, onGallery: () -> Unit, onCamera: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onGallery, Modifier.fillMaxWidth()) { Icon(Icons.Default.AddPhotoAlternate, null); Text(stringResource(R.string.fc_src_gallery), Modifier.padding(start = 8.dp)) }
+                Button(onCamera, Modifier.fillMaxWidth()) { Icon(Icons.Default.PhotoCamera, null); Text(stringResource(R.string.fc_src_camera), Modifier.padding(start = 8.dp)) }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+/** Foto con varias caras: se toca la que se quiere usar (modo simple). */
+@Composable
+fun FaceTapDialog(img: ImageBitmap, faces: List<ScanFace>, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
+    Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp).clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surface).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(stringResource(R.string.fc_tap_face), style = MaterialTheme.typography.titleMedium)
+            ScanView(img, faces, false, -1, Modifier.fillMaxWidth().height(440.dp), onTap = onPick)
+            TextButton(onDismiss, Modifier.align(Alignment.End)) { Text(stringResource(R.string.cancel)) }
+        }
+    }
+}
+
+/** Diálogo del editor: elige una cara guardada y la cantidad de restauración; [onApply] recibe (id de la cara, restauración 0..1). */
+@Composable
+fun EditorFaceDialog(onDismiss: () -> Unit, onApply: (String, Float) -> Unit) {
+    val items = ImagenAIApp.faces.items
+    var sel by remember { mutableStateOf(ImagenAIApp.prefs.faceSel.takeIf { id -> items.any { it.id == id } } ?: items.firstOrNull()?.id) }
+    var restore by remember { mutableStateOf(1f) }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { androidx.compose.material3.Text(stringResource(R.string.ed_face)) },
+        text = {
+            if (items.isEmpty()) androidx.compose.material3.Text(stringResource(R.string.fc_none_saved))
+            else Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                androidx.compose.material3.Text(stringResource(R.string.ed_face_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(items.toList(), key = { it.id }) { f ->
+                        Column(Modifier.clickable { sel = f.id }, horizontalAlignment = Alignment.CenterHorizontally) {
+                            FaceThumb(f, 60.dp, sel == f.id)
+                            androidx.compose.material3.Text(f.name, style = MaterialTheme.typography.labelSmall, maxLines = 1, modifier = Modifier.width(60.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                        }
+                    }
+                }
+                androidx.compose.material3.Text(stringResource(R.string.fc_restore, (restore * 100).toInt()), style = MaterialTheme.typography.bodyMedium)
+                androidx.compose.material3.Slider(restore, { restore = it })
+            }
+        },
+        confirmButton = { if (items.isNotEmpty()) androidx.compose.material3.Button({ sel?.let { onApply(it, restore) } }, enabled = sel != null) { androidx.compose.material3.Text(stringResource(R.string.ed_face_apply)) } },
+        dismissButton = { androidx.compose.material3.TextButton(onDismiss) { androidx.compose.material3.Text(stringResource(R.string.cancel)) } },
     )
 }
