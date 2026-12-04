@@ -90,10 +90,13 @@ fun GenStage(waiting: Boolean, progress: Float, content: @Composable () -> Unit)
             contentAlignment = Alignment.Center,
         ) {
             NoiseLoop(Modifier.fillMaxSize())
-            if (t == 0f) Text(
-                "${(progress.coerceIn(0f, 1f) * 100).toInt()} %", Modifier.align(Alignment.BottomCenter).padding(10.dp).background(Color(0x99000000), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 3.dp),
-                color = Color.White, style = MaterialTheme.typography.labelMedium,
-            )
+            if (t == 0f) {
+                var secs by remember { mutableIntStateOf(0) }
+                LaunchedEffect(Unit) { val t0 = System.nanoTime(); while (true) { secs = ((System.nanoTime() - t0) / 1_000_000_000L).toInt(); delay(250) } }
+                val chip = Modifier.background(Color(0x99000000), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 3.dp)
+                Text("${(progress.coerceIn(0f, 1f) * 100).toInt()} %", Modifier.align(Alignment.BottomStart).padding(10.dp).then(chip), color = Color.White, style = MaterialTheme.typography.labelMedium)
+                Text("$secs s", Modifier.align(Alignment.BottomEnd).padding(10.dp).then(chip), color = Color.White, style = MaterialTheme.typography.labelMedium)
+            }
             Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.7f * squash)))   // la imagen se "enciende" al apagarse
         }
     }

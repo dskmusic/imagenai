@@ -26,6 +26,8 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.Checklist
@@ -88,7 +90,6 @@ fun ArchiveScreen(vm: CreateViewModel, nav: Nav) {
     var query by remember { mutableStateOf("") }
     var selMode by remember { mutableStateOf(false) }
     val sel = remember { mutableStateListOf<Long>() }
-    var confirmDel by remember { mutableStateOf(false) }
     var viewing by remember { mutableStateOf<Int?>(null) }
     var target by remember { mutableStateOf<GenResult?>(null) }
     var saveDialog by remember { mutableStateOf(false) }
@@ -101,6 +102,28 @@ fun ArchiveScreen(vm: CreateViewModel, nav: Nav) {
         }
     }
     fun exitSel() { selMode = false; sel.clear() }
+    val prefs = ImagenAIApp.prefs
+    fun metaFor(e: GenEntry, b: Bitmap) = if (prefs.saveMeta) vm.metaOf(GenResult(e, b)).toMap() else null
+    /** Guardado múltiple simple: cada imagen con el formato y la calidad de Ajustes, sin ampliar. */
+    fun saveSel() {
+        val es = hist.items.filter { it.id in sel }
+        scope.launch {
+            val n = withContext(Dispatchers.IO) {
+                var ok = 0
+                for (e in es) { val b = hist.load(e) ?: continue; if (ImageIO.save(ctx, b, prefs.exportFormat, prefs.exportQuality, null, metaFor(e, b)) != null) ok++; b.recycle() }
+                ok
+            }
+            android.widget.Toast.makeText(ctx, if (n > 0) ctx.getString(R.string.archive_saved_n, n) else ctx.getString(R.string.err_save), android.widget.Toast.LENGTH_LONG).show()
+            exitSel()
+        }
+    }
+    fun shareSel() {
+        val es = hist.items.filter { it.id in sel }
+        scope.launch {
+            val i = withContext(Dispatchers.IO) { ImageIO.shareMany(ctx, es.size, prefs.exportFormat, prefs.exportQuality) { k -> hist.load(es[k])?.let { b -> b to metaFor(es[k], b) } } }
+            if (i != null) { ctx.startActivity(i); exitSel() } else android.widget.Toast.makeText(ctx, ctx.getString(R.string.err_save), android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
     BackHandler(selMode) { exitSel() }
     BackHandler(searching && !selMode) { searching = false; query = "" }
 
@@ -118,24 +141,12 @@ fun ArchiveScreen(vm: CreateViewModel, nav: Nav) {
             onReuse = { r -> viewing = null; vm.load(r.entry); nav.push(Screen.Create) },
             onRename = { e, n -> vm.rename(e, n) },
             onDelete = { e -> vm.delete(e) },
+            onUndo = { vm.undoDelete() },
             onClose = { viewing = null },
         )
     }
     if (saveDialog) SaveDialog(512, 512, { saveDialog = false }) { o -> saveDialog = false; doSave(o) }
 
-    if (confirmDel) AlertDialog(
-        onDismissRequest = { confirmDel = false },
-        title = { Text(stringResource(R.string.archive_delete_title, sel.size)) },
-        text = { Text(stringResource(R.string.history_delete_body)) },
-        confirmButton = {
-            Button({
-                val ids = sel.toSet()
-                hist.removeAll(hist.items.filter { it.id in ids })
-                confirmDel = false; exitSel()
-            }) { Text(stringResource(R.string.delete)) }
-        },
-        dismissButton = { TextButton({ confirmDel = false }) { Text(stringResource(R.string.cancel)) } },
-    )
 
     Scaffold(
         topBar = {
@@ -151,7 +162,9 @@ fun ArchiveScreen(vm: CreateViewModel, nav: Nav) {
                 actions = {
                     if (selMode) {
                         IconButton({ if (sel.size == items.size) sel.clear() else { sel.clear(); sel.addAll(items.map { it.id }) } }) { Icon(Icons.Default.SelectAll, stringResource(R.string.archive_select_all)) }
-                        IconButton({ confirmDel = true }, enabled = sel.isNotEmpty()) { Icon(Icons.Default.Delete, stringResource(R.string.delete)) }
+                        IconButton({ saveSel() }, enabled = sel.isNotEmpty()) { Icon(Icons.Default.Save, stringResource(R.string.save)) }
+                        IconButton({ shareSel() }, enabled = sel.isNotEmpty()) { Icon(Icons.Default.Share, stringResource(R.string.share)) }
+                        IconButton({ val es = hist.items.filter { it.id in sel }; exitSel(); vm.delete(es) }, enabled = sel.isNotEmpty()) { Icon(Icons.Default.Delete, stringResource(R.string.delete)) }
                     } else {
                         Box {
                             IconButton({ sortMenu = true }) { Icon(Icons.Default.SwapVert, stringResource(R.string.archive_sort)) }
@@ -191,6 +204,7 @@ fun ArchiveScreen(vm: CreateViewModel, nav: Nav) {
                 }
             }
         }
+        UndoBar(Modifier.align(Alignment.BottomCenter)) { vm.undoDelete() }
         vm.busyRes?.let { r ->
             androidx.compose.material3.Surface(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), tonalElevation = 6.dp) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -333,4 +333,23 @@
     <string name="vae_fast_label">VAE rápido (TAESD)</string>
     <string name="xnn_split">Hilos optimizados (aceleración)</string>
     <string name="xnn_split_hint">Solo con la aceleración activada: 1 hilo en la sesión de ONNX y el resto en XNNPACK, para que no compitan. Desactívalo para comparar con el reparto anterior.</string>
+    <string name="fc_simple">Modo simple</string>
+    <string name="fc_simple_title">Foto de la cara</string>
+    <string name="fc_none_face">No cambiar</string>
+    <string name="fc_src_gallery">Galería</string>
+    <string name="fc_src_camera">Cámara</string>
+    <string name="fc_tap_face">Toca la cara que quieres usar</string>
+    <string name="fc_tap_hint">Toca las caras de la foto para elegir cuáles cambiar</string>
+    <string name="fc_all_btn">Todas</string>
+    <string name="fc_no_face_src">No se ha detectado ninguna cara en esa foto</string>
+    <string name="fc_reading">Leyendo la cara…</string>
+    <string name="fc_back_photo">Volver a la foto</string>
+    <string name="busy_swap">Cambiando caras</string>
+    <string name="err_no_face_edit">No hay caras (en la selección)</string>
+    <string name="ed_face">Cambiar cara</string>
+    <string name="ed_face_hint">Cambia las caras dentro de la selección; sin selección, todas.</string>
+    <string name="ed_face_apply">Cambiar</string>
+    <string name="archive_saved_n">%1$d imágenes guardadas</string>
+    <string name="image_deleted">Imagen borrada</string>
+    <string name="images_deleted">%1$d imágenes borradas</string>
 </resources>

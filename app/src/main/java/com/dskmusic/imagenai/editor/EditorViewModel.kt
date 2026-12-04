@@ -504,6 +504,52 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ---- Cambiar caras ----
+    /**
+     * Pone la cara guardada [faceId] en las caras de la imagen y las restaura ([restore] 0..1). Si hay selección, solo las caras cuyo
+     * centro cae dentro de ella (así se elige cuáles con el pincel, el lazo o "tocar objeto"); sin selección, todas.
+     * Es un cambio más del historial: se puede deshacer.
+     */
+    fun swapFaces(faceId: String, restore: Float) {
+        val w = work ?: return
+        if (busyRes != null) return
+        need(Catalog.FACES) { swapFaces(faceId, restore) } ?: return
+        val files = com.dskmusic.imagenai.ai.FaceFiles.of(models) ?: return
+        val ident = runCatching { ImagenAIApp.faces.identity(faceId) }.getOrNull() ?: return
+        val bytes = mask?.let { MaskOps.toBytes(it) }?.takeIf { !MaskOps.isEmpty(it, 127) }
+        runAi(R.string.busy_swap) {
+            val self = coroutineContext[Job]
+            try {
+                var faces = com.dskmusic.imagenai.ai.FaceSwap.detect(w, files)
+                if (bytes != null) faces = faces.filter { f ->
+                    val x = ((f.box[0] + f.box[2]) / 2).toInt().coerceIn(0, w.width - 1); val y = ((f.box[1] + f.box[3]) / 2).toInt().coerceIn(0, w.height - 1)
+                    (bytes[y * w.width + x].toInt() and 255) > 127
+                }
+                if (faces.isEmpty()) { say(R.string.err_no_face_edit); return@runAi }
+                progress = 0.05f
+                val total = faces.size * (if (restore > 0f) 2 else 1)
+                val (out, _) = com.dskmusic.imagenai.ai.FaceSwap.swap(w, files, faces.map { it to ident }, restore, { self?.isActive == false }) { stp, a, b ->
+                    val done = when (stp) {
+                        com.dskmusic.imagenai.ai.FaceSwap.FaceStep.LOAD_SWAP -> 0
+                        com.dskmusic.imagenai.ai.FaceSwap.FaceStep.SWAP -> a - 1
+                        com.dskmusic.imagenai.ai.FaceSwap.FaceStep.LOAD_RESTORE -> b
+                        com.dskmusic.imagenai.ai.FaceSwap.FaceStep.RESTORE -> b + a - 1
+                    }
+                    progress = 0.05f + 0.95f * done / total
+                }
+                coroutineContext.ensureActive()
+                // El cambio solo toca el entorno de las caras: se guarda ese rectángulo para el historial (no la imagen entera).
+                val m = faces.maxOf { maxOf(it.box[2] - it.box[0], it.box[3] - it.box[1]) }
+                val l = (faces.minOf { it.box[0] } - m).toInt().coerceIn(0, w.width - 1); val t = (faces.minOf { it.box[1] } - m).toInt().coerceIn(0, w.height - 1)
+                val r = (faces.maxOf { it.box[2] } + m).toInt().coerceIn(l + 1, w.width); val b = (faces.maxOf { it.box[3] } + m).toInt().coerceIn(t + 1, w.height)
+                val patch = Patch(Rect(l, t, r, b), Bitmap.createBitmap(w, l, t, r - l, b - t), Bitmap.createBitmap(out, l, t, r - l, b - t))
+                out.recycle()
+                commit(patch)
+                withContext(Dispatchers.Main) { resetMask() }
+            } finally { com.dskmusic.imagenai.ai.FaceSwap.release() }
+        }
+    }
+
     // ---- Ampliar el lienzo ----
     fun extend() {
         val w = work ?: return
