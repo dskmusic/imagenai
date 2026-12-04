@@ -82,15 +82,6 @@ fun SettingsScreen(nav: Nav) {
             SwitchRow(R.string.enhance_prompt, R.string.enhance_prompt_hint, p.enhancePrompt) { p.enhancePrompt = it }
             SwitchRow(R.string.full_decoder, R.string.full_decoder_hint, p.fullDecoder) { p.fullDecoder = it }
             SwitchRow(R.string.content_filter, R.string.content_filter_hint, p.contentFilter) { p.contentFilter = it; com.dskmusic.imagenai.ai.PromptFilter.enabled = it }
-            var confirmHist by remember { mutableStateOf(false) }
-            OutlinedButton({ confirmHist = true }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.history_clear)) }
-            if (confirmHist) AlertDialog(
-                onDismissRequest = { confirmHist = false },
-                title = { Text(stringResource(R.string.history_clear_title)) },
-                text = { Text(stringResource(R.string.history_clear_body)) },
-                confirmButton = { Button({ ImagenAIApp.history.clear(); confirmHist = false }) { Text(stringResource(R.string.delete)) } },
-                dismissButton = { TextButton({ confirmHist = false }) { Text(stringResource(R.string.cancel)) } },
-            )
             HorizontalDivider()
             Section(R.string.editor)
             SwitchRow(R.string.hint_scroll, R.string.hint_scroll_hint, p.hintScroll) { p.hintScroll = it }

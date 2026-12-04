@@ -255,7 +255,7 @@
     <string name="extend_prompt_label">What goes in the new area? (optional)</string>
     <string name="home_archive">Generation archive</string>
     <string name="home_archive_hint">Browse, sort and manage everything you generated.</string>
-    <string name="archive_title">Generation archive</string>
+    <string name="archive_title">Archive</string>
     <string name="archive_empty_title">Archive empty</string>
     <string name="archive_empty_body">You haven\'t generated any images yet.</string>
     <string name="archive_sort">Sort</string>
@@ -328,4 +328,7 @@
     <string name="fc_leave_title">Discard the result?</string>
     <string name="fc_leave_body">The swapped photo has not been saved. If you leave, it will be lost.</string>
     <string name="fc_leave_ok">Leave</string>
+    <string name="archive_search">Search…</string>
+    <string name="vae_full_label">Full VAE</string>
+    <string name="vae_fast_label">Fast VAE (TAESD)</string>
 </resources>

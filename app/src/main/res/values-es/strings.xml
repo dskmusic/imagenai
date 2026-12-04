@@ -255,7 +255,7 @@
     <string name="extend_prompt_label">¿Qué hay en la zona nueva? (opcional)</string>
     <string name="home_archive">Archivo de generaciones</string>
     <string name="home_archive_hint">Consulta, ordena y gestiona todo lo que has generado.</string>
-    <string name="archive_title">Archivo de generaciones</string>
+    <string name="archive_title">Archivo</string>
     <string name="archive_empty_title">Archivo vacío</string>
     <string name="archive_empty_body">Todavía no has generado ninguna imagen.</string>
     <string name="archive_sort">Ordenar</string>
@@ -328,4 +328,7 @@
     <string name="fc_leave_title">¿Descartar el resultado?</string>
     <string name="fc_leave_body">La foto con las caras cambiadas no se ha guardado. Si sales, se perderá.</string>
     <string name="fc_leave_ok">Salir</string>
+    <string name="archive_search">Buscar…</string>
+    <string name="vae_full_label">VAE completo</string>
+    <string name="vae_fast_label">VAE rápido (TAESD)</string>
 </resources>
