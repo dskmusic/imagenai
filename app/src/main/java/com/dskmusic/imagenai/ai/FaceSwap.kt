@@ -177,21 +177,31 @@ object FaceSwap {
         return norm(acc)
     }
 
-    /** Miniatura cuadrada de [size] px centrada en la cara principal (con margen); si no hay cara, el centro de la foto. */
-    fun faceCrop(bmp: Bitmap, f: FaceFiles, size: Int): Bitmap {
-        val w = bmp.width; val h = bmp.height
-        val face = detect(bmp, f).firstOrNull()
-        val short = min(w, h).toFloat()
-        val side = if (face != null) min(short, max(face.box[2] - face.box[0], face.box[3] - face.box[1]) * 2.2f) else short
-        val cx = if (face != null) (face.box[0] + face.box[2]) / 2 else w / 2f
-        val cy = if (face != null) (face.box[1] + face.box[3]) / 2 else h / 2f
-        val l = (cx - side / 2).coerceIn(0f, w - side).toInt(); val t = (cy - side / 2).coerceIn(0f, h - side).toInt()
-        val s = side.toInt().coerceAtLeast(1)
-        val sub = Bitmap.createBitmap(bmp, l, t, min(s, w - l), min(s, h - t))
-        val out = Bitmap.createScaledBitmap(sub, size, size, true)
+    /**
+     * Recorte de [outW]×[outH] px que encuadra todas las [boxes] (cajas de caras) con margen, sin salirse de la foto;
+     * sin cajas, el centro. Nunca devuelve [bmp] (el llamante puede reciclar la suya).
+     */
+    fun framed(bmp: Bitmap, boxes: List<FloatArray>, outW: Int, outH: Int): Bitmap {
+        val w = bmp.width; val h = bmp.height; val aspect = outW / outH.toFloat()
+        var cx = w / 2f; var cy = h / 2f
+        var ch = min(h.toFloat(), w / aspect)
+        if (boxes.isNotEmpty()) {
+            val x0 = boxes.minOf { it[0] }; val y0 = boxes.minOf { it[1] }; val x1 = boxes.maxOf { it[2] }; val y1 = boxes.maxOf { it[3] }
+            cx = (x0 + x1) / 2; cy = (y0 + y1) / 2
+            ch = max((y1 - y0) * 1.9f, (x1 - x0) * 1.9f / aspect)
+        }
+        var cw = ch * aspect
+        if (cw > w) { cw = w.toFloat(); ch = cw / aspect }
+        if (ch > h) { ch = h.toFloat(); cw = ch * aspect }
+        val l = (cx - cw / 2).coerceIn(0f, w - cw).toInt(); val t = (cy - ch / 2).coerceIn(0f, h - ch).toInt()
+        val sub = Bitmap.createBitmap(bmp, l, t, min(cw.toInt(), w - l).coerceAtLeast(1), min(ch.toInt(), h - t).coerceAtLeast(1))
+        val out = Bitmap.createScaledBitmap(sub, outW, outH, true)
         if (sub !== bmp && sub !== out) sub.recycle()
-        return if (out === bmp) out.copy(Bitmap.Config.ARGB_8888, false) else out    // nunca se devuelve la foto original (el llamante recicla la suya)
+        return if (out === bmp) out.copy(Bitmap.Config.ARGB_8888, false) else out
     }
+
+    /** Miniatura cuadrada de [size] px centrada en la cara principal (o el centro si no hay cara). */
+    fun faceCrop(bmp: Bitmap, f: FaceFiles, size: Int): Bitmap = framed(bmp, detect(bmp, f).take(1).map { it.box }, size, size)
 
     // ---- intercambio (inswapper_128) ----
 
@@ -286,19 +296,19 @@ object FaceSwap {
         out.setPixels(px, 0, w, x0, y0, w, h)
     }
 
+    enum class FaceStep { LOAD_SWAP, SWAP, LOAD_RESTORE, RESTORE }
+
     /**
-     * Pone la identidad [ident] en la cara principal de [src] (o en todas si [all]) y la restaura con GFPGAN en la proporción [restore] (0..1;
-     * 0 = solo el cambio). Devuelve la imagen nueva (si no hay caras, la misma [src]).
-     * Un solo modelo grande cargado a la vez: detector + ArcFace → se liberan → inswapper (554 MB) → se libera → GFPGAN (337 MB).
+     * Pone la identidad [ident] en las caras [targets] (ya detectadas en [src]) y las restaura con GFPGAN en la proporción [restore] (0..1;
+     * 0 = solo el cambio). Devuelve la imagen nueva. [step] avisa de cada paso (paso, n.º de cara, total); [cancelled] se mira entre pasos.
+     * Un solo modelo grande cargado a la vez: inswapper (554 MB) → se libera → GFPGAN (337 MB).
      */
-    fun swap(src: Bitmap, ident: FloatArray, f: FaceFiles, all: Boolean, restore: Float, step: (String) -> Unit = {}): Pair<Bitmap, SwapStats> {
-        step("Buscando caras…")
-        val faces = detect(src, f)
-        android.util.Log.i("ImagenAI", "swap: detectadas ${faces.size} caras, todas=$all, tamaños=" + faces.joinToString { "%.0f".format(it.box[2] - it.box[0]) + "px/" + "%.2f".format(it.score) })
-        if (faces.isEmpty()) return src to SwapStats(0, 0, 0, 0)
-        val targets = if (all) faces else faces.take(1)
+    fun swap(
+        src: Bitmap, ident: FloatArray, f: FaceFiles, targets: List<Face>, restore: Float,
+        cancelled: () -> Boolean = { false }, step: (FaceStep, Int, Int) -> Unit = { _, _, _ -> },
+    ): Pair<Bitmap, SwapStats> {
         Ort.release("frec"); Ort.release("fdet")
-        step("Cargando el intercambiador…")
+        step(FaceStep.LOAD_SWAP, 0, targets.size)
         val t0 = System.nanoTime()
         val lat = latent(ident, emap(f.emap))
         val s = Ort.session("fswp", "swap", f.swap, f.accel)
@@ -308,7 +318,8 @@ object FaceSwap {
         var ram = 0L
         fun sample() { ram = maxOf(ram, android.os.Debug.getNativeHeapAllocatedSize() shr 20) }
         for ((n, face) in targets.withIndex()) {
-            step("Cambiando la cara ${n + 1} de ${targets.size}…")
+            if (cancelled()) throw java.util.concurrent.CancellationException()
+            step(FaceStep.SWAP, n + 1, targets.size)
             val m = similarity(face.kps, tpl)
             val crop = warp(out, m, 128)
             val data = blob(crop, 0f, 255f); crop.recycle()
@@ -321,11 +332,13 @@ object FaceSwap {
         val swapMs = (System.nanoTime() - t0) / 1_000_000
         var restoreMs = 0L
         if (restore > 0f) {
-            step("Cargando la restauración…")
+            if (cancelled()) throw java.util.concurrent.CancellationException()
+            step(FaceStep.LOAD_RESTORE, 0, targets.size)
             val t1 = System.nanoTime()
             val g = Ort.session("fswp", "restore", f.restore, f.accel)      // mismo hueco: cierra el intercambiador antes de cargar GFPGAN
             for ((n, face) in targets.withIndex()) {
-                step("Restaurando la cara ${n + 1} de ${targets.size}…")
+                if (cancelled()) throw java.util.concurrent.CancellationException()
+                step(FaceStep.RESTORE, n + 1, targets.size)
                 val m = similarity(face.kps, FFHQ)
                 val crop = warp(out, m, 512)
                 val data = blob(crop, 127.5f, 127.5f); crop.recycle()
@@ -335,6 +348,6 @@ object FaceSwap {
             }
             restoreMs = (System.nanoTime() - t1) / 1_000_000
         }
-        return out to SwapStats(targets.size, swapMs, restoreMs, ram, faces.size)
+        return out to SwapStats(targets.size, swapMs, restoreMs, ram)
     }
 }
