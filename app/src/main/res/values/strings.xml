@@ -240,6 +240,8 @@
     <string name="exit_title">Leave ImagenAI?</string>
     <string name="exit_body">Press Leave to close the app.</string>
     <string name="exit_btn">Leave</string>
+    <string name="fix_faces">Enhance faces when generating</string>
+    <string name="fix_faces_hint">Restores faces in generated images with GFPGAN. Needs the faces package installed; adds a few seconds per image.</string>
     <string name="enhance_prompt">Enhance prompt</string>
     <string name="enhance_prompt_hint">Adds "highly detailed, sharp focus…" to your text for the model (your saved prompt is unchanged). Better detail, no extra time.</string>
     <string name="full_decoder">Full decoder</string>

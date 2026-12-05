@@ -334,23 +334,36 @@ object FaceSwap {
         val swapMs = (System.nanoTime() - t0) / 1_000_000
         var restoreMs = 0L
         if (restore > 0f) {
-            if (cancelled()) throw java.util.concurrent.CancellationException()
-            step(FaceStep.LOAD_RESTORE, 0, targets.size)
             val t1 = System.nanoTime()
-            val g = Ort.session("fswp", "restore", f.restore, f.accel)      // mismo hueco: cierra el intercambiador antes de cargar GFPGAN
-            for ((n, tgt) in targets.withIndex()) {
-                val face = tgt.first
-                if (cancelled()) throw java.util.concurrent.CancellationException()
-                step(FaceStep.RESTORE, n + 1, targets.size)
-                val m = similarity(face.kps, FFHQ)
-                val crop = warp(out, m, 512)
-                val data = blob(crop, 127.5f, 127.5f); crop.recycle()
-                val pred = Ort.floats(data, 1, 3, 512, 512).use { t -> Ort.run(g, mapOf(g.inputNames.first() to t)).use { Ort.floatsOut(it, 0) } }
-                sample()
-                paste(out, pred, m, 512, RMASK, true, restore)
-            }
+            ram = maxOf(ram, restoreInPlace(out, f, targets.map { it.first }, restore, cancelled, step))
             restoreMs = (System.nanoTime() - t1) / 1_000_000
         }
         return out to SwapStats(targets.size, swapMs, restoreMs, ram)
+    }
+
+    /** Solo restaura (GFPGAN) las caras [faces] de [src], sin cambiar identidad. Devuelve una imagen nueva. */
+    fun restore(src: Bitmap, f: FaceFiles, faces: List<Face>, strength: Float, cancelled: () -> Boolean = { false }): Bitmap {
+        val out = src.copy(Bitmap.Config.ARGB_8888, true)
+        restoreInPlace(out, f, faces, strength, cancelled) { _, _, _ -> }
+        return out
+    }
+
+    /** Pasa cada cara de [faces] por GFPGAN y la pega en [out]. Devuelve el pico de RAM nativa (MB). */
+    private fun restoreInPlace(out: Bitmap, f: FaceFiles, faces: List<Face>, strength: Float, cancelled: () -> Boolean, step: (FaceStep, Int, Int) -> Unit): Long {
+        if (cancelled()) throw java.util.concurrent.CancellationException()
+        step(FaceStep.LOAD_RESTORE, 0, faces.size)
+        val g = Ort.session("fswp", "restore", f.restore, f.accel)      // mismo hueco: cierra el intercambiador antes de cargar GFPGAN
+        var ram = 0L
+        for ((n, face) in faces.withIndex()) {
+            if (cancelled()) throw java.util.concurrent.CancellationException()
+            step(FaceStep.RESTORE, n + 1, faces.size)
+            val m = similarity(face.kps, FFHQ)
+            val crop = warp(out, m, 512)
+            val data = blob(crop, 127.5f, 127.5f); crop.recycle()
+            val pred = Ort.floats(data, 1, 3, 512, 512).use { t -> Ort.run(g, mapOf(g.inputNames.first() to t)).use { Ort.floatsOut(it, 0) } }
+            ram = maxOf(ram, android.os.Debug.getNativeHeapAllocatedSize() shr 20)
+            paste(out, pred, m, 512, RMASK, true, strength)
+        }
+        return ram
     }
 }

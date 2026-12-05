@@ -81,6 +81,7 @@ fun SettingsScreen(nav: Nav) {
             SwitchRow(R.string.xnn_split, R.string.xnn_split_hint, p.xnnSplit) { p.xnnSplit = it; com.dskmusic.imagenai.ai.Ort.releaseAll() }
             SwitchRow(R.string.save_meta, R.string.save_meta_hint, p.saveMeta) { p.saveMeta = it }
             SwitchRow(R.string.enhance_prompt, R.string.enhance_prompt_hint, p.enhancePrompt) { p.enhancePrompt = it }
+            SwitchRow(R.string.fix_faces, R.string.fix_faces_hint, p.fixFaces) { p.fixFaces = it }
             SwitchRow(R.string.full_decoder, R.string.full_decoder_hint, p.fullDecoder) { p.fullDecoder = it }
             SwitchRow(R.string.content_filter, R.string.content_filter_hint, p.contentFilter) { p.contentFilter = it; com.dskmusic.imagenai.ai.PromptFilter.enabled = it }
             HorizontalDivider()
