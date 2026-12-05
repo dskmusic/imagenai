@@ -126,6 +126,11 @@ fun ArchiveScreen(vm: CreateViewModel, nav: Nav) {
             if (i != null) { ctx.startActivity(i); exitSel() } else android.widget.Toast.makeText(ctx, ctx.getString(R.string.err_save), android.widget.Toast.LENGTH_LONG).show()
         }
     }
+    // avisos y descarga del paquete de caras para "Mejorar caras" (el aviso de la tanda solo lo pintaba Crear)
+    LaunchedEffect(vm.msg?.id) { vm.msg?.let { m -> android.widget.Toast.makeText(ctx, if (m.arg != null) ctx.getString(m.res, m.arg) else ctx.getString(m.res), android.widget.Toast.LENGTH_SHORT).show() } }
+    vm.needGroup?.let { g ->
+        NeedModelDialog(g, { vm.needGroup = null; vm.cancelPending() }, { vm.needGroup = null; vm.cancelPending(); nav.push(Screen.Models) }, { vm.needGroup = null; vm.resumePending() })
+    }
     BackHandler(selMode) { exitSel() }
     BackHandler(searching && !selMode) { searching = false; query = "" }
 
@@ -145,6 +150,7 @@ fun ArchiveScreen(vm: CreateViewModel, nav: Nav) {
             onDelete = { e -> delFromSel = false; confirmDel = listOf(e) },
             onUndo = { vm.undoDelete() },
             onClose = { viewing = null },
+            onFix = { r -> viewing = null; vm.fixFaces(r) },
         )
     }
     ConfirmDeleteImages(confirmDel, { confirmDel = null }) { es -> confirmDel = null; if (delFromSel) exitSel(); vm.delete(es) }

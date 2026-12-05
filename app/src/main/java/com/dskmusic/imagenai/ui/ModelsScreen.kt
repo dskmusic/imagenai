@@ -40,13 +40,14 @@ fun groupTitle(g: String) = when (g) {
     Catalog.GEN -> R.string.group_gen
     Catalog.INPAINT -> R.string.group_inpaint
     Catalog.FACES -> R.string.group_faces
+    Catalog.PROMPT -> R.string.group_prompt
     Catalog.BG -> R.string.group_bg
     Catalog.TEXT -> R.string.group_text
     Catalog.OBJECTS -> R.string.group_objects
     else -> R.string.group_sam
 }
 
-private fun tierLabel(t: String) = when (t) { "light" -> R.string.tier_light; "quality" -> R.string.tier_quality; else -> R.string.tier_balanced }
+fun tierLabel(t: String) = when (t) { "light" -> R.string.tier_light; "quality" -> R.string.tier_quality; else -> R.string.tier_balanced }
 private fun errLabel(e: Err) = when (e) { Err.NO_NET -> R.string.err_no_net; Err.SPACE -> R.string.err_space; Err.CORRUPT -> R.string.err_corrupt; Err.NETWORK -> R.string.err_network }
 @Composable
 private fun deviceRamGb(): Float {

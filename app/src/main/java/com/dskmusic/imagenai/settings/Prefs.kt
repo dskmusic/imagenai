@@ -51,9 +51,9 @@ class Prefs(ctx: Context) {
     private val _contentFilter = mutableStateOf(sp.getBoolean("contentFilter", true))
     /** Filtro de prompts sexuales (el de menores no se puede desactivar). */
     var contentFilter: Boolean get() = _contentFilter.value; set(v) { _contentFilter.value = v; sp.edit().putBoolean("contentFilter", v).apply() }
-    private val _seedLocked = mutableStateOf(sp.getBoolean("seedLocked", false))
-    /** Semilla fija (repetir una imagen) en vez de aleatoria. */
-    var seedLocked: Boolean get() = _seedLocked.value; set(v) { _seedLocked.value = v; sp.edit().putBoolean("seedLocked", v).apply() }
+    private val _seedLocked = mutableStateOf(false)
+    /** Semilla fija (repetir una imagen) en vez de aleatoria. Solo la marca el usuario y NO se recuerda entre sesiones (a propósito: no se guarda). */
+    var seedLocked: Boolean get() = _seedLocked.value; set(v) { _seedLocked.value = v }
     private val _genSteps = mutableIntStateOf(sp.getInt("genSteps", 4))
     /** Pasos de difusión elegidos para los modelos de varios pasos (LCM); los de 1 paso lo ignoran. */
     var genSteps: Int get() = _genSteps.intValue; set(v) { _genSteps.intValue = v; sp.edit().putInt("genSteps", v).apply() }
@@ -69,7 +69,6 @@ class Prefs(ctx: Context) {
     private val _genCount = mutableIntStateOf(sp.getInt("genCount", 1))
     var genCount: Int get() = _genCount.intValue; set(v) { _genCount.intValue = v; sp.edit().putInt("genCount", v).apply() }
     /** Último prompt y semilla (sobreviven a que Android mate el proceso). */
-    var lastPrompt: String get() = sp.getString("lastPrompt", "") ?: ""; set(v) { sp.edit().putString("lastPrompt", v).apply() }
     var lastSeed: Long get() = sp.getLong("lastSeed", 0L); set(v) { sp.edit().putLong("lastSeed", v).apply() }
     /** Prompt del relleno/ampliación en el editor. */
     var fillPrompt: String get() = sp.getString("fillPrompt", "") ?: ""; set(v) { sp.edit().putString("fillPrompt", v).apply() }

@@ -23,6 +23,7 @@ import com.dskmusic.imagenai.ai.DiffusionFiles
 import com.dskmusic.imagenai.ai.ModelDef
 import com.dskmusic.imagenai.ai.Ort
 import com.dskmusic.imagenai.ai.PromptFilter
+import com.dskmusic.imagenai.ai.PromptGen
 import com.dskmusic.imagenai.ai.Upscale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
@@ -51,7 +52,7 @@ class CreateViewModel(app: Application) : AndroidViewModel(app) {
     private val hist get() = ImagenAIApp.history
     private val ctx get() = getApplication<Application>()
 
-    var prompt by mutableStateOf(prefs.lastPrompt)
+    var prompt by mutableStateOf("")   // a propósito: no se recuerda entre sesiones
     var seed by mutableLongStateOf(prefs.lastSeed)
     var seedLocked: Boolean get() = prefs.seedLocked; set(v) { prefs.seedLocked = v }
     var count by mutableIntStateOf(prefs.genCount.coerceIn(1, 4))
@@ -107,7 +108,6 @@ class CreateViewModel(app: Application) : AndroidViewModel(app) {
             pendingRetry = { generate() }; needGroup = Catalog.GEN; return
         }
         if (def.minRamGb > 0 && totalRamGb() < def.minRamGb * 0.75f) say(R.string.hint_low_ram, def.minRamGb.toString())
-        prefs.lastPrompt = prompt
         if (!prefs.seedLocked) seed = newSeed()
         prefs.lastSeed = seed
         val baseSeed = seed; val n = count
@@ -199,6 +199,80 @@ class CreateViewModel(app: Application) : AndroidViewModel(app) {
         j.start()
     }
 
+    var inspiring by mutableStateOf(false); private set
+    var inspiringRandom by mutableStateOf(false); private set
+    private var magicBase = ""; private var magicLast = ""
+
+    /** Amplía el prompt con MagicPrompt ([random]: inventa uno desde cero). Si el texto es el último resultado, vuelve a partir de la idea original (otra variante). */
+    fun inspire(random: Boolean = false) {
+        if (busyRes != null || inspiring) return
+        if (!random && prompt.isBlank()) return
+        if (Ort.pinned) { say(R.string.busy_other); return }
+        val def = models.selected(Catalog.PROMPT)?.takeIf { models.isReady(it.id) } ?: run { pendingRetry = { inspire(random) }; needGroup = Catalog.PROMPT; return }
+        val base = if (random) "" else if (prompt == magicLast && magicBase.isNotEmpty()) magicBase else prompt.trim()
+        inspiring = true; inspiringRandom = random; say(if (random) R.string.magic_working_random else R.string.magic_working)
+        Ort.pin()
+        viewModelScope.launch(Dispatchers.Default) {
+            try {
+                val txt = PromptGen.expand(ctx, models.path(def, 0), base)
+                if (txt.isBlank()) throw IllegalStateException("prompt vacío")
+                withContext(Dispatchers.Main) { prompt = txt; magicBase = base; magicLast = txt; say(if (random) R.string.magic_done_random else R.string.magic_done) }
+            } catch (e: CancellationException) {
+            } catch (e: Throwable) {
+                android.util.Log.e("ImagenAI", "inspire failed", e)
+                say(if (e is OutOfMemoryError) R.string.err_memory else R.string.err_ai)
+            } finally {
+                Ort.unpin(); Ort.release("pgen")
+                withContext(NonCancellable + Dispatchers.Main) { inspiring = false }
+            }
+        }
+    }
+
+    /** Restaura (GFPGAN) las caras de [r] y guarda el resultado como una generación nueva (la original no se toca). */
+    fun fixFaces(r: GenResult) {
+        if (busyRes != null) return
+        if (Ort.pinned) { say(R.string.busy_other); return }
+        val files = FaceFiles.of(models) ?: run { pendingRetry = { fixFaces(r) }; needGroup = Catalog.FACES; return }
+        val label = R.string.busy_fix_faces
+        busyRes = label; progress = 0.3f
+        Ort.pin()
+        BusyService.start(ctx, label)
+        val j = viewModelScope.launch(Dispatchers.Default, CoroutineStart.LAZY) {
+            val self = coroutineContext[Job]
+            var ok = false
+            try {
+                if (totalRamGb() < 10f) Diffusion.release()
+                val faces = FaceSwap.detect(r.bmp, files)
+                if (faces.isEmpty()) { say(R.string.err_no_face_fix); return@launch }
+                progress = 0.6f
+                val out = FaceSwap.restore(r.bmp, files, faces, 1f) { self?.isActive == false }
+                val e0 = r.entry
+                withContext(Dispatchers.Main) {
+                    val e = hist.rename(hist.add(out, e0.prompt, e0.seed, e0.model, e0.steps, e0.ms, e0.vae), ctx.getString(R.string.face_fixed_name))
+                    results.add(GenResult(e, out)); selected = results.lastIndex
+                    say(R.string.face_fixed_done)
+                }
+                ok = true
+            } catch (e: CancellationException) {
+            } catch (e: Throwable) {
+                android.util.Log.e("ImagenAI", "fixFaces failed", e)
+                if (e is OutOfMemoryError) Ort.releaseAll()
+                say(if (e is OutOfMemoryError) R.string.err_memory else R.string.err_ai)
+            } finally {
+                FaceSwap.release()
+                Ort.unpin()
+                withContext(NonCancellable + Dispatchers.Main) {
+                    if (job === self) {
+                        busyRes = null; BusyService.stop(ctx)
+                        if (ok && prefs.notifyDone && !ImagenAIApp.visible) BusyService.done(ctx, label)
+                    }
+                }
+            }
+        }
+        job = j
+        j.start()
+    }
+
     /** Identidad de la cara elegida para "Crear", o null si no hay cara, faltan los modelos o la cara ya no existe. */
     private fun faceIdentity(): FloatArray? {
         val id = prefs.createFace.ifEmpty { return null }
@@ -250,7 +324,7 @@ class CreateViewModel(app: Application) : AndroidViewModel(app) {
         if (busyRes != null) return
         viewModelScope.launch {
             val b = withContext(Dispatchers.IO) { hist.load(e) } ?: run { say(R.string.err_decode); return@launch }
-            prompt = e.prompt; seed = e.seed; seedLocked = true; prefs.lastPrompt = e.prompt; prefs.lastSeed = e.seed
+            prompt = e.prompt; seed = e.seed; prefs.lastSeed = e.seed
             results.clear(); results.add(GenResult(e, b)); selected = 0
         }
     }

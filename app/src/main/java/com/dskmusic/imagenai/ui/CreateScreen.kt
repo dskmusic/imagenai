@@ -22,7 +22,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -31,7 +33,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Casino
+import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Face
@@ -87,6 +91,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -150,7 +155,7 @@ fun CreateScreen(vm: CreateViewModel, editor: EditorViewModel, nav: Nav) {
     }
 
     vm.errorReport?.let { rep ->
-        val clip = androidx.compose.ui.platform.LocalClipboardManager.current
+        val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
         AlertDialog(
             onDismissRequest = { vm.errorReport = null },
             title = { Text(stringResource(R.string.err_report_title)) },
@@ -159,7 +164,7 @@ fun CreateScreen(vm: CreateViewModel, editor: EditorViewModel, nav: Nav) {
                     androidx.compose.foundation.text.selection.SelectionContainer { Text(rep, style = MaterialTheme.typography.bodySmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)) }
                 }
             },
-            confirmButton = { Button({ clip.setText(androidx.compose.ui.text.AnnotatedString(rep)) }) { Text(stringResource(R.string.copy)) } },
+            confirmButton = { Button({ clipboard.setText(androidx.compose.ui.text.AnnotatedString(rep)) }) { Text(stringResource(R.string.copy)) } },
             dismissButton = { TextButton({ vm.errorReport = null }) { Text(stringResource(R.string.close)) } },
         )
     }
@@ -192,6 +197,7 @@ fun CreateScreen(vm: CreateViewModel, editor: EditorViewModel, nav: Nav) {
             onShare = { r -> vm.selected = vm.results.indexOfFirst { it.entry.id == r.entry.id }.coerceAtLeast(0); vm.share { ctx.startActivity(it) } },
             onSave = { r -> vm.selected = vm.results.indexOfFirst { it.entry.id == r.entry.id }.coerceAtLeast(0); saveDialog = true },
             onReuse = null, onRename = { e, n -> vm.rename(e, n) }, onDelete = { e -> confirmDel = listOf(e) }, onUndo = { vm.undoDelete() }, onClose = { viewer = false },
+            onFix = { r -> viewer = false; vm.fixFaces(r) },
         )
     }
 
@@ -226,11 +232,20 @@ fun CreateScreen(vm: CreateViewModel, editor: EditorViewModel, nav: Nav) {
     ) { pad ->
         Box(Modifier.padding(pad).fillMaxSize()) {
             Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp).hintedScroll(scroll), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    vm.prompt, { vm.prompt = it }, Modifier.fillMaxWidth(), minLines = 3, maxLines = 6,
-                    label = { Text(stringResource(R.string.prompt)) }, placeholder = { Text(stringResource(R.string.prompt_hint)) },
-                    enabled = !busy,
-                )
+                // Los tres botones van encima del campo (no lo agrandan): arriba borrar, en el centro mejorar y abajo aleatorio.
+                Box {
+                    OutlinedTextField(
+                        vm.prompt, { vm.prompt = it }, Modifier.fillMaxWidth(), minLines = 6, maxLines = 9,
+                        label = { Text(stringResource(R.string.prompt)) }, placeholder = { Text(stringResource(R.string.prompt_hint)) },
+                        enabled = !busy && !vm.inspiring,
+                        trailingIcon = { androidx.compose.foundation.layout.Spacer(Modifier.width(40.dp)) },   // hueco para los botones
+                    )
+                    Column(Modifier.matchParentSize().padding(top = 10.dp, bottom = 8.dp, end = 8.dp), verticalArrangement = Arrangement.SpaceBetween, horizontalAlignment = Alignment.End) {   // matchParentSize: dentro del scroll fillMaxHeight no tiene altura máxima y los botones se juntaban
+                            HelpIconBtn(Icons.Default.Close, stringResource(R.string.magic_clear), stringResource(R.string.magic_help_clear_t), stringResource(R.string.magic_help_clear_b), !busy && !vm.inspiring && vm.prompt.isNotEmpty()) { vm.prompt = "" }
+                            HelpIconBtn(Icons.Default.AutoAwesome, stringResource(R.string.magic_prompt), stringResource(R.string.magic_help_improve_t), stringResource(R.string.magic_help_improve_b), !busy && !vm.inspiring && vm.prompt.isNotBlank(), spinning = vm.inspiring && !vm.inspiringRandom) { vm.inspire() }
+                            HelpIconBtn(Icons.Default.Shuffle, stringResource(R.string.magic_random), stringResource(R.string.magic_help_random_t), stringResource(R.string.magic_help_random_b), !busy && !vm.inspiring, spinning = vm.inspiring && vm.inspiringRandom) { vm.inspire(random = true) }
+                    }
+                }
                 ModelInfo(mm.selected(Catalog.GEN)?.let { mm.isReady(it.id) } ?: false, nav)
 
                 // Semilla
@@ -334,7 +349,7 @@ private fun ActionBtn(icon: androidx.compose.ui.graphics.vector.ImageVector, lab
 @Composable
 internal fun ImageViewer(
     entries: List<GenEntry>, start: Int, busy: Boolean,
-    onShare: (GenResult) -> Unit, onSave: (GenResult) -> Unit, onReuse: ((GenResult) -> Unit)?, onRename: (GenEntry, String) -> Unit, onDelete: (GenEntry) -> Unit, onUndo: () -> Unit, onClose: () -> Unit,
+    onShare: (GenResult) -> Unit, onSave: (GenResult) -> Unit, onReuse: ((GenResult) -> Unit)?, onRename: (GenEntry, String) -> Unit, onDelete: (GenEntry) -> Unit, onUndo: () -> Unit, onClose: () -> Unit, onFix: ((GenResult) -> Unit)? = null,
 ) {
     Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val pager = androidx.compose.foundation.pager.rememberPagerState(start.coerceIn(0, (entries.size - 1).coerceAtLeast(0))) { entries.size }
@@ -343,6 +358,11 @@ internal fun ImageViewer(
         var size by remember { mutableStateOf(IntSize.Zero) }
         var cur by remember { mutableStateOf<GenResult?>(null) }
         var renaming by remember { mutableStateOf(false) }
+        var barH by remember { mutableIntStateOf(0) }   // alto de la barra inferior: la imagen se centra en lo que queda encima
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+        val vctx = LocalContext.current
+        fun copy(text: String, msg: Int) { clipboard.setText(androidx.compose.ui.text.AnnotatedString(text)); android.widget.Toast.makeText(vctx, vctx.getString(msg), android.widget.Toast.LENGTH_SHORT).show() }
         LaunchedEffect(pager.currentPage) { scale = 1f; off = Offset.Zero }
         fun clamp(o: Offset, s: Float): Offset {
             val mx = size.width * (s - 1f) / 2f; val my = size.height * (s - 1f) / 2f
@@ -355,7 +375,7 @@ internal fun ImageViewer(
             off = clamp(cc - (cc - off) * (s2 / scale) + pan, s2); scale = s2
         }
         Box(Modifier.fillMaxSize().background(Color.Black)) {
-            androidx.compose.foundation.pager.HorizontalPager(pager, Modifier.fillMaxSize(), userScrollEnabled = scale <= 1.01f, key = { entries[it].id }) { page ->
+            androidx.compose.foundation.pager.HorizontalPager(pager, Modifier.fillMaxSize().statusBarsPadding().padding(bottom = with(density) { barH.toDp() }), userScrollEnabled = scale <= 1.01f, key = { entries[it].id }) { page ->
                 val e = entries[page]
                 val bmp by produceState<Bitmap?>(null, e.id) { value = withContext(Dispatchers.IO) { ImagenAIApp.history.load(e) } }
                 val here = page == pager.currentPage
@@ -385,16 +405,22 @@ internal fun ImageViewer(
             UndoBar(Modifier.align(Alignment.BottomCenter).padding(bottom = 150.dp), onUndo)
             val e = entries.getOrNull(pager.currentPage)
             if (e != null) Column(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color(0x99000000)).navigationBarsPadding().padding(16.dp),
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().onSizeChanged { barH = it.height }.background(Color(0x99000000)).navigationBarsPadding().padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (renaming) RenameDialog(e.name, { renaming = false }) { onRename(e, it); renaming = false }
-                Text(if (e.name.isEmpty()) e.prompt else "${e.name} - ${e.prompt}", color = Color.White, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                Text("${pager.currentPage + 1}/${entries.size} · ${stringResource(R.string.seed)}: ${e.seed}${if (e.ms > 0) " · %.1f s".format(e.ms / 1000f) else ""}${if (e.vae >= 0) " · " + stringResource(if (e.vae == 1) R.string.vae_full_label else R.string.vae_fast_label) else ""}", color = Color(0xCCFFFFFF), style = MaterialTheme.typography.labelMedium)
+                Text(if (e.name.isEmpty()) e.prompt else "${e.name} - ${e.prompt}", color = Color.White, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.clickable { copy(e.prompt, R.string.copied_prompt) })
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    val sm = MaterialTheme.typography.labelMedium; val sc = Color(0xCCFFFFFF)
+                    Text("${pager.currentPage + 1}/${entries.size} · ", color = sc, style = sm)
+                    Text("${stringResource(R.string.seed)}: ${e.seed}", color = Color.White, style = sm, modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { copy(e.seed.toString(), R.string.copied_seed) })
+                    Text("${if (e.ms > 0) " · %.1f s".format(e.ms / 1000f) else ""}${if (e.vae >= 0) " · " + stringResource(if (e.vae == 1) R.string.vae_full_label else R.string.vae_fast_label) else ""}", color = sc, style = sm, maxLines = 1)
+                }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     val r = cur?.takeIf { it.entry.id == e.id }
                     FilledTonalIconButton({ r?.let(onSave) }, enabled = !busy && r != null) { Icon(Icons.Default.Save, stringResource(R.string.save)) }
                     FilledTonalIconButton({ r?.let(onShare) }, enabled = !busy && r != null) { Icon(Icons.Default.Share, stringResource(R.string.share)) }
+                    if (onFix != null) FilledTonalIconButton({ r?.let(onFix) }, enabled = !busy && r != null) { Icon(Icons.Default.Face, stringResource(R.string.fix_faces_now)) }
                     FilledTonalIconButton({ renaming = true }) { Icon(Icons.Default.DriveFileRenameOutline, stringResource(R.string.fm_rename)) }
                     if (onReuse != null) FilledTonalIconButton({ r?.let(onReuse) }, enabled = r != null) { Icon(Icons.Default.AutoAwesome, stringResource(R.string.archive_reuse)) }
                     Spacer(Modifier.weight(1f))
@@ -433,10 +459,51 @@ private fun HistThumb(e: GenEntry, onLong: () -> Unit, onClick: () -> Unit) {
 private fun ModelInfo(ready: Boolean, nav: Nav) {
     val mm = ImagenAIApp.models
     val def = mm.selected(Catalog.GEN) ?: return
-    Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
+    var pick by remember { mutableStateOf(false) }
+    // tocar la etiqueta abre la lista de modelos de generación para elegir uno
+    Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { pick = true }) {
         Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(def.name, Modifier.fillMaxWidth(), style = MaterialTheme.typography.labelLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                Text(def.name, style = MaterialTheme.typography.labelLarge)
+                Icon(Icons.Default.ArrowDropDown, null)
+            }
             if (!ready) TextButton({ nav.push(Screen.Models) }) { Text(stringResource(R.string.model_not_downloaded_go), maxLines = 1) }
         }
     }
+    if (pick) AlertDialog(
+        { pick = false },
+        title = { Text(stringResource(R.string.model_pick_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                mm.variants(Catalog.GEN).forEach { v ->
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { ImagenAIApp.prefs.setModel(Catalog.GEN, v.id); pick = false }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.RadioButton(v.id == def.id, null)
+                        Column(Modifier.padding(start = 12.dp)) {
+                            Text("${v.name} · ${stringResource(tierLabel(v.tier))}", style = MaterialTheme.typography.titleSmall)
+                            Text("${sizeText(v.totalSize)} · ${stringResource(if (mm.isReady(v.id)) R.string.model_ready else R.string.model_pick_missing)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton({ pick = false }) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+/** Botón pequeño con pulsación larga: muestra en el centro una explicación de lo que hace (también si está desactivado). */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun HelpIconBtn(icon: androidx.compose.ui.graphics.vector.ImageVector, desc: String, title: String, body: String, enabled: Boolean, spinning: Boolean = false, onClick: () -> Unit) {
+    var help by remember { mutableStateOf(false) }
+    Box(Modifier.size(34.dp).clip(RoundedCornerShape(50)).combinedClickable(onLongClick = { help = true }, onClick = { if (enabled) onClick() }), contentAlignment = Alignment.Center) {
+        if (spinning) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+        else Icon(icon, desc, Modifier.size(22.dp), tint = androidx.compose.material3.LocalContentColor.current.copy(alpha = if (enabled) 1f else 0.38f))
+    }
+    if (help) AlertDialog(
+        { help = false },
+        icon = { Icon(icon, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.primary) },
+        title = { Text(title, textAlign = androidx.compose.ui.text.style.TextAlign.Center) },
+        text = { Text(body, textAlign = androidx.compose.ui.text.style.TextAlign.Center) },
+        confirmButton = { TextButton({ help = false }) { Text(stringResource(R.string.magic_help_ok)) } },
+    )
 }

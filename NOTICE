@@ -25,10 +25,11 @@ AI models (NOT included in the app or in this repository; downloaded on demand b
 - Real-ESRGAN general x4v3 (xinntao/Real-ESRGAN) - BSD-3-Clause.
 - Face swap ("Swap faces" feature): SCRFD det_10g (face detector), ArcFace w600k_r50 (identity) and inswapper_128 (face swapper), all from InsightFace (deepinsight/insightface) - licensed for NON-COMMERCIAL RESEARCH USE ONLY. This feature is for personal use and must not be included in a commercial or store distribution. emap.bin is the 512x512 float32 matrix extracted from inswapper_128.onnx (a derived file, not byte-identical).
 - GFPGAN v1.4 (TencentARC/GFPGAN) - Apache-2.0. The ONNX file is an export of the official PyTorch weights made by the author of ImagenAI (a derived file, not byte-identical).
+- MagicPrompt-Stable-Diffusion (Gustavosta) - MIT, based on GPT-2 (OpenAI, modified MIT). The ONNX file (int8) is an export of the official weights made by the author of ImagenAI (a derived file, not byte-identical); the GPT-2 vocabulary files in assets/gpt2 are unmodified.
 
 Use restrictions: the CreativeML OpenRAIL-M and OpenRAIL++ licenses forbid, among other uses, generating illegal content,
 harassing or deceiving people, exploiting or harming minors, producing disinformation, or sexual content depicting
 real people without consent. These restrictions are passed on to the users of ImagenAI (see the About screen).
 Model licenses and attributions apply to the downloaded files.
 Face swap: use it only with faces of people who have agreed to it; do not use it to impersonate, deceive, harass or produce sexual content of real people.
-Copies of the models are mirrored in the GitHub Release "models-v1" of this repository (fixed URLs) and used as a fallback when the original source is unavailable, and, except for the face-swap files emap.bin and gfpgan_v1.4.onnx (derived, see above), are byte-identical to the originals.
+Copies of the models are mirrored in the GitHub Release "models-v1" of this repository (fixed URLs) and used as a fallback when the original source is unavailable, and, except for the face-swap files emap.bin gfpgan_v1.4.onnx and magicprompt.onnx (derived, see above), are byte-identical to the originals.
