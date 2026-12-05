@@ -139,9 +139,10 @@ class CreateViewModel(app: Application) : AndroidViewModel(app) {
                 progress = 0.15f
                 // Con cara elegida, las imágenes se guardan al final: primero se generan todas y luego se cambia la cara (un modelo grande cada vez).
                 val ident = faceIdentity()
+                val post = ident != null || (prefs.fixFaces && FaceFiles.of(models) != null)   // cambio de cara y/o restauración
                 val raw = ArrayList<Triple<Bitmap, Long, Long>>()   // imagen, semilla, ms de generación
                 val vae = if (f.fullDecoder != null) 1 else 0
-                val gen = if (ident != null) 0.7f else 1f
+                val gen = if (post) 0.7f else 1f
                 var first = true
                 var lastMs = hist.items.firstOrNull()?.ms?.takeIf { it > 0 } ?: 6000L
                 suspend fun publish(bmp: Bitmap, s: Long, ms: Long) {
@@ -161,10 +162,10 @@ class CreateViewModel(app: Application) : AndroidViewModel(app) {
                     val bmp = Diffusion.decode(x0, f, prefs.accel)
                     val ms = (System.nanoTime() - tImg) / 1_000_000
                     lastMs = ms
-                    if (ident != null) raw.add(Triple(bmp, s, ms)) else publish(bmp, s, ms)
+                    if (post) raw.add(Triple(bmp, s, ms)) else publish(bmp, s, ms)
                     progress = 0.15f + (gen - 0.15f) * (i + 1f) / n
                 }
-                if (ident != null) {
+                if (post) {
                     Diffusion.release()
                     val tSwap = System.nanoTime()
                     val out = swapAll(raw.map { it.first }, ident, { self?.isActive == false }) { progress = gen + (1f - gen) * it }
@@ -209,7 +210,7 @@ class CreateViewModel(app: Application) : AndroidViewModel(app) {
      * Cambia la cara de cada imagen y la restaura (GFPGAN). Una imagen sin cara detectable se queda como está, sin error.
      * Primero se detecta en todas, luego se cambia y se restaura (un modelo grande cargado cada vez).
      */
-    private fun swapAll(src: List<Bitmap>, ident: FloatArray, cancelled: () -> Boolean, prog: (Float) -> Unit): List<Bitmap> {
+    private fun swapAll(src: List<Bitmap>, ident: FloatArray?, cancelled: () -> Boolean, prog: (Float) -> Unit): List<Bitmap> {
         val files = FaceFiles.of(models) ?: return src
         val out = ArrayList<Bitmap>(src)
         try {
@@ -217,7 +218,8 @@ class CreateViewModel(app: Application) : AndroidViewModel(app) {
             src.forEachIndexed { i, b ->
                 if (faces[i].isEmpty()) return@forEachIndexed
                 try {
-                    out[i] = FaceSwap.swap(b, files, faces[i].map { it to ident }, 1f, cancelled).first
+                    out[i] = if (ident != null) FaceSwap.swap(b, files, faces[i].map { it to ident }, 1f, cancelled).first
+                    else FaceSwap.restore(b, files, faces[i], 1f, cancelled)   // sin cara elegida: solo mejorar las que salieron
                 } catch (e: CancellationException) { throw e
                 } catch (e: Throwable) { android.util.Log.e("ImagenAI", "swap in create", e) }   // se conserva la imagen original
                 prog(0.2f + 0.8f * (i + 1) / src.size)

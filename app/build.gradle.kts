@@ -26,7 +26,7 @@ android {
     defaultConfig {
         applicationId = "com.dskmusic.imagenai"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = appVersionCode
         versionName = appVersionName
         externalNativeBuild { cmake { arguments += "-DANDROID_STL=c++_shared" } }

@@ -240,6 +240,8 @@
     <string name="exit_title">¿Salir de ImagenAI?</string>
     <string name="exit_body">Pulsa Salir para cerrar la app.</string>
     <string name="exit_btn">Salir</string>
+    <string name="fix_faces">Mejorar caras al generar</string>
+    <string name="fix_faces_hint">Restaura con GFPGAN las caras de las imágenes generadas. Requiere el paquete de caras instalado; añade unos segundos por imagen.</string>
     <string name="enhance_prompt">Mejorar el prompt</string>
     <string name="enhance_prompt_hint">Añade «highly detailed, sharp focus…» a tu texto para el modelo (el prompt guardado no cambia). Más detalle, sin tiempo extra.</string>
     <string name="full_decoder">Decodificador completo</string>

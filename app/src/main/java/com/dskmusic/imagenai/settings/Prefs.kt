@@ -60,7 +60,10 @@ class Prefs(ctx: Context) {
     private val _enhance = mutableStateOf(sp.getBoolean("enhancePrompt", true))
     /** Añade al prompt una coletilla de calidad (solo para el modelo; el historial guarda el texto original). */
     var enhancePrompt: Boolean get() = _enhance.value; set(v) { _enhance.value = v; sp.edit().putBoolean("enhancePrompt", v).apply() }
-    private val _fullDec = mutableStateOf(sp.getBoolean("fullDecoder", true))
+    private val _fixFaces = mutableStateOf(sp.getBoolean("fixFaces", true))
+    /** Restaura con GFPGAN las caras de las imágenes generadas (si el paquete de caras está instalado). */
+    var fixFaces: Boolean get() = _fixFaces.value; set(v) { _fixFaces.value = v; sp.edit().putBoolean("fixFaces", v).apply() }
+    private val _fullDec =mutableStateOf(sp.getBoolean("fullDecoder", true))
     /** VAE completo de Stable Diffusion en vez de TAESD: más detalle, algo más lento y más memoria. */
     var fullDecoder: Boolean get() = _fullDec.value; set(v) { _fullDec.value = v; sp.edit().putBoolean("fullDecoder", v).apply() }
     private val _genCount = mutableIntStateOf(sp.getInt("genCount", 1))
